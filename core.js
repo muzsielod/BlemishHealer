@@ -399,7 +399,7 @@ function detect(rgb, W, H, o) {
     return boxSum(satDark, ax0, ay0, ax1, ay1) / area > 0.10 || boxSum(satWhite, ax0, ay0, ax1, ay1) / area > 0.03;
   }
 
-  const stats = { blobs: 0, nearFeature: 0, notIsolated: 0, tooSmall: 0, tooBig: 0, elongated: 0, hollow: 0, tooDark: 0, notSkin: 0, nearProtected: 0 };
+  const stats = { blobs: 0, nearFeature: 0, notIsolated: 0, tooSmall: 0, tooBig: 0, elongated: 0, hollow: 0, tooDark: 0, notSkin: 0, nearProtected: 0, softShadow: 0 };
   const seedList = [];
   for (let i = 0; i < n; i++) if (S[i] >= T) seedList.push(i);
   const seedArr = Int32Array.from(seedList).sort(function (a, b) { return S[b] - S[a]; });
@@ -409,7 +409,7 @@ function detect(rgb, W, H, o) {
     const thr = Math.max(Tlow, 0.4 * S[i]);
     const start = qEnd;
     queue[qEnd++] = i; visited[i] = 1;
-    let head = start, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, x0 = w, y0 = h, x1 = 0, y1 = 0, maxS = 0, maxRel = 0, touch = false, seeds = 0, pkC = -1e9, mnG = 1e9;
+    let head = start, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, x0 = w, y0 = h, x1 = 0, y1 = 0, maxS = 0, maxRel = 0, maxColorSignal = 0, touch = false, seeds = 0, pkC = -1e9, mnG = 1e9;
     while (head < qEnd) {
       const p = queue[head++], px = p % w, py = (p / w) | 0;
       sx += px; sy += py; sxx += px * px; syy += py * py; sxy += px * py;
@@ -418,6 +418,8 @@ function detect(rgb, W, H, o) {
       if (S[p] >= T) seeds++;
       if (smRG[p] > pkC) pkC = smRG[p];
       if (smG[p] < mnG) mnG = smG[p];
+      const colorSignal = sig.sCl[p] > 0 ? sig.dR[p] / sig.sCl[p] : 0;
+      if (colorSignal > maxColorSignal) maxColorSignal = colorSignal;
       const rel = bg.G[p] > 1 ? dG[p] / bg.G[p] : 0; if (rel > maxRel) maxRel = rel;
       for (let dy = -1; dy <= 1; dy++) {
         const qy = py + dy; if (qy < 0 || qy >= h) continue;
@@ -444,7 +446,18 @@ function detect(rgb, W, H, o) {
     else if (a > maxA) why = "tooBig";
     else if (touch) why = "nearProtected";
     else {
-      if (a >= 10) {
+      // Diffuse shadows usually darken skin without changing its red/green ratio. Keep
+      // compact dark marks eligible, but reject larger, low-chroma regions with a
+      // broad or elongated footprint. This is intentionally conservative.
+      const maxDim = Math.max(bwd, bht), minDim = Math.max(1, Math.min(bwd, bht));
+      const aspect = maxDim / minDim;
+      const shadowSize = Math.max(4, Math.round(dMaxW * 0.18));
+      const broadLowChroma = o.avoidShadows !== false &&
+        maxColorSignal < 0.9 &&
+        maxDim >= shadowSize &&
+        (aspect >= 1.55 || a >= Math.max(minA * 1.8, 24));
+      if (broadLowChroma) why = "softShadow";
+      if (!why && a >= 10) {
         const mx = sx / a, my = sy / a;
         const cxx = sxx / a - mx * mx + 1 / 12, cyy = syy / a - my * my + 1 / 12, cxy = sxy / a - mx * my;
         const tr = (cxx + cyy) / 2, dd = Math.sqrt(((cxx - cyy) / 2) * ((cxx - cyy) / 2) + cxy * cxy);

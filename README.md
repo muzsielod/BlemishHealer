@@ -36,6 +36,8 @@ The package is a ZIP-based UXP `.ccx` containing the manifest and panel files at
 
 Protected areas and a small surrounding margin are excluded from both detection and donor sampling.
 
+By default, the detector also preserves broad, low-chroma tonal gradients that resemble soft cast shadows (for example around the nose or ear). This is a conservative heuristic, not semantic face understanding: unusually large, dark, low-colour-contrast blemishes may also be left alone. Turn off **Preserve soft natural shadows** to restore the previous detection behaviour for a specific edit.
+
 ## Settings
 
 | Setting | Effect |
@@ -45,6 +47,7 @@ Protected areas and a small surrounding margin are excluded from both detection 
 | Strength | Controls how strongly the correction is blended into the result layer. |
 | Use all visible layers | Analyses the visible composite. Blemish Healer's own helper and result layers are temporarily excluded to prevent re-processing its previous output. |
 | Only touch skin-coloured areas | Uses a conservative skin-colour gate to avoid hair, clothing and background. |
+| Preserve soft natural shadows | Skips broad, smooth, low-colour-contrast dark regions that resemble cast shadows. Compact dark spots remain eligible. |
 
 ## How it works
 

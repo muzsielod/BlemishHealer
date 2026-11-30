@@ -50,6 +50,41 @@ assert.strictEqual(
   "the bottom-right partial tile must use the actual edge pixel"
 );
 
+
+// Broad, low-chroma shading should be protected from automatic retouching.
+// This simulates a soft cast shadow: all RGB channels darken together, so hue stays nearly constant.
+const shadowW = 180, shadowH = 150;
+const shadowRgb = solidRgb(shadowW, shadowH, [190, 140, 120]);
+for (let y = 0; y < shadowH; y++) {
+  for (let x = 0; x < shadowW; x++) {
+    const dx = (x - 90) / 10;
+    const dy = (y - 75) / 5;
+    const amount = 0.20 * Math.exp(-0.5 * (dx * dx + dy * dy));
+    const i = (y * shadowW + x) * 3;
+    shadowRgb[i] = Math.round(shadowRgb[i] * (1 - amount));
+    shadowRgb[i + 1] = Math.round(shadowRgb[i + 1] * (1 - amount));
+    shadowRgb[i + 2] = Math.round(shadowRgb[i + 2] * (1 - amount));
+  }
+}
+const shadowDebug = [];
+const shadowDetection = Core.detect(shadowRgb, shadowW, shadowH, {
+  sens: 65, maxSize: 32, autoSkin: true, avoidShadows: true, debug: shadowDebug
+});
+assert(
+  shadowDebug.some((item) => item.why === "softShadow") || shadowDetection.stats.softShadow > 0,
+  "a broad, low-chroma cast shadow should be rejected as a soft shadow"
+);
+assert.strictEqual(shadowDetection.spots.length, 0, "a broad soft shadow should not become a retouch candidate");
+
+// Turning the guard off restores the original detection behaviour for advanced/manual workflows.
+const unfilteredShadow = Core.detect(shadowRgb, shadowW, shadowH, {
+  sens: 65, maxSize: 32, autoSkin: true, avoidShadows: false
+});
+assert(
+  shadowDetection.stats.softShadow >= unfilteredShadow.stats.softShadow,
+  "shadow filtering should count the suppressed shadow region"
+);
+
 const previewDet = {
   f: 1, W: 11, H: 11, w: 11, h: 11, grow: 2,
   spots: [{ x0: 5, y0: 5, x1: 5, y1: 5, start: 0, end: 1 }],

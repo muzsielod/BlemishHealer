@@ -33,7 +33,8 @@ function params(doc) {
   return {
     sens: +$("sens").value, strength: +$("str").value,
     maxSize: Math.max(8, Math.round(long * size / 1000)), sizePct: size / 10,
-    merged: !!$("merged").checked, autoSkin: !!$("skin").checked
+    merged: !!$("merged").checked, autoSkin: !!$("skin").checked,
+    avoidShadows: !!$("shadows").checked
   };
 }
 
@@ -50,6 +51,7 @@ function loadPrefs() {
     for (const id in PREF) { const v = localStorage.getItem(PREF[id]); if (v !== null && v !== "") $(id).value = +v; }
     const m = localStorage.getItem("bh.merged"); if (m !== null) $("merged").checked = (m === "1");
     const s = localStorage.getItem("bh.skin"); if (s !== null) $("skin").checked = (s === "1");
+    const sh = localStorage.getItem("bh.avoidShadows"); if (sh !== null) $("shadows").checked = (sh === "1");
   } catch (e) { /* storage not available: defaults are fine */ }
 }
 function savePrefs() {
@@ -57,6 +59,7 @@ function savePrefs() {
     for (const id in PREF) localStorage.setItem(PREF[id], String($(id).value));
     localStorage.setItem("bh.merged", $("merged").checked ? "1" : "0");
     localStorage.setItem("bh.skin", $("skin").checked ? "1" : "0");
+    localStorage.setItem("bh.avoidShadows", $("shadows").checked ? "1" : "0");
   } catch (e) { /* ignore */ }
 }
 
@@ -283,16 +286,27 @@ async function run(mode) {
     // 3. find blemishes
     report(0.15, "Finding blemishes");
     await tick();
-    const det = Core.detect(src.data, src.w, src.h, { sens: p.sens, maxSize: p.maxSize, autoSkin: p.autoSkin, selMask: selMask, protect: protect });
+    const det = Core.detect(src.data, src.w, src.h, {
+      sens: p.sens, maxSize: p.maxSize, autoSkin: p.autoSkin,
+      avoidShadows: p.avoidShadows, selMask: selMask, protect: protect
+    });
     await removePreview(doc);
-    if (!det.spots.length) { status("No blemishes found at this sensitivity. Try moving Sensitivity up, or raise Max spot size.", false); return; }
+    const shadowCount = det.stats && det.stats.softShadow ? det.stats.softShadow : 0;
+    if (!det.spots.length) {
+      status(shadowCount
+        ? "No likely blemishes found. Preserved " + shadowCount + " broad, soft shadow-like area(s). Try a higher Sensitivity if a real spot was missed."
+        : "No blemishes found at this sensitivity. Try moving Sensitivity up, or raise Max blemish size.", false);
+      return;
+    }
 
     // 4a. preview: pink overlay on a temporary layer
     if (mode === "preview") {
       const pv = Core.preview(det, {});
       const layer = await createPatchLayer(doc, PREVIEW, pv, R, src.profile, "Blemish preview");
       if (target) { try { doc.activeLayers = [target]; } catch (e) { /* keep going */ } }
-      status("Found " + det.spots.length + " spot" + (det.spots.length === 1 ? "" : "s") + " (pink). Only these will be removed. Mark any moles you want to keep, adjust Sensitivity, preview again, then press Remove blemishes.");
+      status("Preview ready: " + det.spots.length + " likely blemish area(s) shown in pink." +
+        (shadowCount ? " Preserved " + shadowCount + " soft shadow-like area(s)." : "") +
+        " Protect anything you want to keep, then choose Remove blemishes.");
       return;
     }
 
@@ -307,7 +321,8 @@ async function run(mode) {
     const layer = await createPatchLayer(doc, uniqueName(doc, RESULT), res, R, src.profile, "Remove blemishes");
     status("Removed " + res.count + " blemish" + (res.count === 1 ? "" : "es") + " on the new layer \"" + layer.name + "\"" +
            (res.skipped ? " (" + res.skipped + " skipped: not enough clean skin around them)" : "") +
-           ". Lower its opacity, or erase parts of it, to dial the effect down.");
+           ". Lower its opacity, or erase parts of it, to dial the effect down." +
+           (shadowCount ? " Preserved " + shadowCount + " soft shadow-like area(s)." : ""));
   });
 }
 
@@ -373,7 +388,7 @@ function init() {
     $(id).addEventListener("input", refreshLabels);
     $(id).addEventListener("change", function () { refreshLabels(); savePrefs(); });
   });
-  ["merged", "skin"].forEach(function (id) { $(id).addEventListener("change", savePrefs); });
+  ["merged", "skin", "shadows"].forEach(function (id) { $(id).addEventListener("change", savePrefs); });
   $("btn-preview").addEventListener("click", function () { run("preview"); });
   $("btn-apply").addEventListener("click", function () { run("apply"); });
   $("btn-mark").addEventListener("click", function () { markSelection(); });
