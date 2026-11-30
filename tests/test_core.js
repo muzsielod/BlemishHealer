@@ -51,6 +51,42 @@ assert.strictEqual(
 );
 
 
+// A compact, distinctly red/dark mark on otherwise uniform skin should remain detectable.
+const spotW = 96, spotH = 80;
+const spotRgb = solidRgb(spotW, spotH, [190, 140, 120]);
+for (let y = 0; y < spotH; y++) {
+  for (let x = 0; x < spotW; x++) {
+    const dx = x - 48, dy = y - 40;
+    if (dx * dx + dy * dy <= 10) {
+      const i = (y * spotW + x) * 3;
+      spotRgb[i] = 205;
+      spotRgb[i + 1] = 112;
+      spotRgb[i + 2] = 104;
+    }
+  }
+}
+const spotDetection = Core.detect(spotRgb, spotW, spotH, {
+  sens: 65, maxSize: 24, autoSkin: false, avoidShadows: true
+});
+assert(spotDetection.spots.length > 0, "a compact red/dark blemish on uniform skin should be detected");
+
+// A gentle illumination ramp is not a blemish: detection should not chase broad tonal drift.
+const rampW = 180, rampH = 150;
+const rampRgb = new Uint8Array(rampW * rampH * 3);
+for (let y = 0; y < rampH; y++) {
+  for (let x = 0; x < rampW; x++) {
+    const factor = 0.94 + 0.12 * x / (rampW - 1);
+    const i = (y * rampW + x) * 3;
+    rampRgb[i] = Math.round(190 * factor);
+    rampRgb[i + 1] = Math.round(140 * factor);
+    rampRgb[i + 2] = Math.round(120 * factor);
+  }
+}
+const rampDetection = Core.detect(rampRgb, rampW, rampH, {
+  sens: 65, maxSize: 32, autoSkin: false, avoidShadows: true
+});
+assert.strictEqual(rampDetection.spots.length, 0, "a smooth illumination ramp should not produce retouch candidates");
+
 // Broad, low-chroma shading should be protected from automatic retouching.
 // This simulates a soft cast shadow: all RGB channels darken together, so hue stays nearly constant.
 const shadowW = 180, shadowH = 150;
