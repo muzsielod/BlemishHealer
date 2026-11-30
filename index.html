@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { margin: 0; padding: 10px 12px 18px; font-size: 12px; }
+    h4 { margin: 16px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.65; }
+    h4.first { margin-top: 0; }
+    .row { margin-bottom: 8px; }
+    .head { display: flex; flex-direction: row; justify-content: space-between; }
+    .val { opacity: 0.75; }
+    sp-slider { width: 100%; }
+    .btns sp-button { width: 100%; margin: 0 0 6px 0; }
+    .hint { opacity: 0.65; font-size: 11px; line-height: 1.4; margin: 2px 0 8px; }
+    #status { margin-top: 12px; min-height: 34px; line-height: 1.45; }
+    #status.err { color: #ff6b6b; }
+  </style>
+</head>
+<body>
+  <h4 class="first">Detection</h4>
+
+  <div class="row">
+    <div class="head"><sp-label>Sensitivity</sp-label><span class="val" id="v-sens"></span></div>
+    <sp-slider id="sens" min="0" max="100" value="50"></sp-slider>
+    <div class="hint">Higher finds fainter spots, but also more false hits. Check with Preview first.</div>
+  </div>
+
+  <div class="row">
+    <div class="head"><sp-label>Max spot size</sp-label><span class="val" id="v-size"></span></div>
+    <sp-slider id="size" min="3" max="30" value="12"></sp-slider>
+    <div class="hint">Anything bigger (moles, shadows, birthmarks) is left alone.</div>
+  </div>
+
+  <div class="row">
+    <div class="head"><sp-label>Strength</sp-label><span class="val" id="v-str"></span></div>
+    <sp-slider id="str" min="10" max="100" value="100"></sp-slider>
+  </div>
+
+  <div class="row"><sp-checkbox id="merged">Use all visible layers</sp-checkbox></div>
+  <div class="row"><sp-checkbox id="skin" checked>Only touch skin-coloured areas</sp-checkbox></div>
+
+  <div class="btns">
+    <sp-button id="btn-preview" variant="secondary">Preview spots</sp-button>
+    <sp-button id="btn-apply" variant="cta">Remove blemishes</sp-button>
+  </div>
+  <div class="hint">Tip: select the skin first (Lasso / Quick Selection) - the plugin then only works inside it, and faster.</div>
+
+  <h4>Moles &amp; birthmarks to keep</h4>
+  <div class="hint">Select the spot (Elliptical Marquee or Lasso, hold Shift to add several) and press Mark. Or paint over them with a brush on the marks layer.</div>
+  <div class="btns">
+    <sp-button id="btn-mark" variant="secondary">Mark selection as protected</sp-button>
+    <sp-button id="btn-paint" variant="secondary">Paint protect marks</sp-button>
+    <sp-button id="btn-clear" variant="secondary">Clear all marks</sp-button>
+  </div>
+
+  <div id="status"></div>
+
+  <script src="index.js"></script>
+</body>
+</html>

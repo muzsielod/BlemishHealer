@@ -1,0 +1,21 @@
+{
+  "id": "com.local.blemishhealer",
+  "name": "Blemish Healer",
+  "version": "1.0.0",
+  "main": "index.html",
+  "manifestVersion": 5,
+  "host": {
+    "app": "PS",
+    "minVersion": "23.3.0"
+  },
+  "entrypoints": [
+    {
+      "type": "panel",
+      "id": "blemishHealerPanel",
+      "label": { "default": "Blemish Healer" },
+      "minimumSize": { "width": 230, "height": 300 },
+      "preferredDockedSize": { "width": 280, "height": 560 },
+      "preferredFloatingSize": { "width": 320, "height": 620 }
+    }
+  ]
+}
