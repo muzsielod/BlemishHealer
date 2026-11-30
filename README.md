@@ -11,7 +11,7 @@ A non-AI, classical image-processing retouching panel for Photoshop. It detects 
 3. Close Photoshop if it is open, then double-click the `.ccx` file. Creative Cloud Desktop should ask to install the local plugin. Review the prompt and choose **Install**.
 4. Reopen Photoshop and choose **Plugins → Blemish Healer**.
 
-The workflow builds the installer from the exact tested source and uploads it as an artifact. For a local package, use the development fallback below and choose **Package** in Adobe UXP Developer Tool.
+The workflow builds the installer from the exact tested source, includes the theme-aware plugin and panel icons required by Photoshop UXP, and uploads it as an artifact. For a local package, use the development fallback below and choose **Package** in Adobe UXP Developer Tool.
 
 ### Development fallback
 
