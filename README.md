@@ -6,12 +6,12 @@ A non-AI, classical image-processing retouching panel for Photoshop. It detects 
 
 ## Install
 
-1. Download [`dist/BlemishHealer.ccx`](dist/BlemishHealer.ccx) from this branch.
-2. Close Photoshop if it is open.
-3. Double-click `BlemishHealer.ccx`. Creative Cloud Desktop should open and ask to install the local plugin. Review the prompt and choose **Install**.
+1. Open the repository's **Actions** tab and select the latest successful **Tests and CCX package** workflow run for the version you want.
+2. Download the `BlemishHealer-CCX` artifact and extract `BlemishHealer.ccx`.
+3. Close Photoshop if it is open, then double-click the `.ccx` file. Creative Cloud Desktop should ask to install the local plugin. Review the prompt and choose **Install**.
 4. Reopen Photoshop and choose **Plugins → Blemish Healer**.
 
-The package is a ZIP-based UXP `.ccx` containing the manifest and panel files at its root. If Creative Cloud Desktop does not recognise it, use the development fallback below and package it with Adobe UXP Developer Tool.
+The workflow builds the installer from the exact tested source and uploads it as an artifact. For a local package, use the development fallback below and choose **Package** in Adobe UXP Developer Tool.
 
 ### Development fallback
 
@@ -28,7 +28,7 @@ The package is a ZIP-based UXP `.ccx` containing the manifest and panel files at
 4. Adjust **Sensitivity** and **Maximum blemish size**, then preview again.
 5. Protect any moles, birthmarks or shadows you want to keep. By default, **Preserve soft natural shadows** already filters many broad nose and ear shadows.
 6. Adjust **Retouch strength**, then click **Remove blemishes** at the bottom of the panel.
-5. The correction is written to a new **Blemish removal** layer. Reduce its opacity or erase parts of it to fine-tune the result.
+6. The correction is written to a new **Blemish removal** layer. Reduce its opacity or erase parts of it to fine-tune the result.
 
 The panel text follows Photoshop's selected UI theme, so it remains light on dark themes and dark on light themes for contrast. The protection tools are grouped together, and the apply action is kept at the bottom as the final step.
 
