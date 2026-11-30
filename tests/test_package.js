@@ -35,7 +35,7 @@ while (offset + 4 <= zip.length && zip.readUInt32LE(offset) === 0x04034b50) {
   offset = dataStart + compressedSize;
 }
 
-for (const name of ["manifest.json", "index.html", "index.js", "core.js"]) {
+for (const name of ["manifest.json", "index.html", "index.js", "core.js",\n  "icons/plugin-dark.svg", "icons/plugin-light.svg",\n  "icons/panel-dark.svg", "icons/panel-light.svg"]) {
   assert(files.has(name), "CCX must contain " + name);
 }
 const manifest = JSON.parse(files.get("manifest.json").toString("utf8"));
