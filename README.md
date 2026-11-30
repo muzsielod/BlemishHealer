@@ -1,4 +1,4 @@
-# Blemish Healer 1.2.0 for Photoshop
+# Blemish Healer 1.3.0 for Photoshop
 
 A non-AI, classical image-processing retouching panel for Photoshop. It detects small red or dark blemishes, previews the proposed areas, and writes the correction to a separate layer so the original photo stays untouched.
 
@@ -55,7 +55,7 @@ By default, the detector also preserves broad, low-chroma tonal gradients that r
 
 ## How it works
 
-The detector compares local green-channel brightness and red/green colour ratio against a nearby skin-colour background. It uses connected candidate regions, size and shape filters, local contrast checks, skin-context checks, and protected-area masks. For each accepted spot it searches for a nearby clean skin patch, matches the boundary colour, and blends the fill with a feathered mask.
+The detector compares local green-channel brightness and red/green colour ratio against a nearby skin-colour background. Donor selection also compares local luminance texture in both directions, reducing mismatches where a source patch would look noticeably smoother or grainier than the surrounding skin. It uses connected candidate regions, size and shape filters, local contrast checks, skin-context checks, and protected-area masks. For each accepted spot it searches for a nearby clean skin patch, matches the boundary colour, and blends the fill with a feathered mask.
 
 There is no AI model, cloud processing, telemetry, or network access.
 
