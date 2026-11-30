@@ -35,11 +35,19 @@ while (offset + 4 <= zip.length && zip.readUInt32LE(offset) === 0x04034b50) {
   offset = dataStart + compressedSize;
 }
 
-for (const name of ["manifest.json", "index.html", "index.js", "core.js",\n  "icons/plugin-dark.svg", "icons/plugin-light.svg",\n  "icons/panel-dark.svg", "icons/panel-light.svg"]) {
+for (const name of ["manifest.json", "index.html", "index.js", "core.js", "icons/plugin-dark.svg", "icons/plugin-light.svg", "icons/panel-dark.svg", "icons/panel-light.svg"]) {
   assert(files.has(name), "CCX must contain " + name);
 }
 const manifest = JSON.parse(files.get("manifest.json").toString("utf8"));
 assert.strictEqual(manifest.host.app, "PS");
 assert.strictEqual(manifest.main, "index.html");
 assert.strictEqual(manifest.version, "1.4.0");
+assert(Array.isArray(manifest.icons) && manifest.icons.length >= 2, "manifest must declare plugin-list icons");
+assert(Array.isArray(manifest.entrypoints[0].icons) && manifest.entrypoints[0].icons.length >= 2, "panel entrypoint must declare toolbar icons");
+for (const icon of manifest.icons.concat(manifest.entrypoints[0].icons)) {
+  assert(files.has(icon.path), "CCX must include the icon referenced by " + icon.path);
+  assert(icon.width > 0 && icon.height > 0, "icon dimensions must be positive");
+  assert(files.get(icon.path).toString("utf8").includes("<svg"), icon.path + " must contain SVG artwork");
+}
+assert(manifest.entrypoints[0].icons.some((icon) => icon.width === 23 && icon.height === 23), "Photoshop panel icon should be 23x23 logical pixels");
 console.log("Blemish Healer CCX package tests passed.");
