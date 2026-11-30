@@ -15,7 +15,7 @@ assert(/<sp-checkbox id="shadows" checked>/.test(html), "soft shadow preservatio
 assert(html.includes("Preview before applying"), "panel should make preview-first workflow clear");
 assert(html.includes("Retouch strength"), "panel should group strength with the final retouch step");
 
-const tabs = Array.from(html.matchAll(/<button[^>]*role="tab"[^>]*id="([^"]+)"/g)).map((m) => m[1]);
+const tabs = Array.from(html.matchAll(/<button[^>]*id="(tab-[^"]+)"[^>]*role="tab"/g)).map((m) => m[1]);
 assert.deepStrictEqual(tabs, ["tab-detection", "tab-protection", "tab-retouch"], "the panel should have three focused tabs");
 assert(html.includes('id="panel-scroll"'), "the tab content should have its own scroll container");
 assert(/overflow-y:\s*auto/.test(html), "the panel content should scroll vertically when it exceeds the available height");
