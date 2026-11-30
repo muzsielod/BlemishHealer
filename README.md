@@ -1,4 +1,4 @@
-# Blemish Healer 1.3.0 for Photoshop
+# Blemish Healer 1.4.0 for Photoshop
 
 A non-AI, classical image-processing retouching panel for Photoshop. It detects small red or dark blemishes, previews the proposed areas, and writes the correction to a separate layer so the original photo stays untouched.
 
@@ -11,7 +11,7 @@ A non-AI, classical image-processing retouching panel for Photoshop. It detects 
 3. Close Photoshop if it is open, then double-click the `.ccx` file. Creative Cloud Desktop should ask to install the local plugin. Review the prompt and choose **Install**.
 4. Reopen Photoshop and choose **Plugins → Blemish Healer**.
 
-The workflow builds the installer from the exact tested source and uploads it as an artifact. For a local package, use the development fallback below and choose **Package** in Adobe UXP Developer Tool.
+The workflow builds the installer from the exact tested source, includes the theme-aware plugin and panel icons required by Photoshop UXP, and uploads it as an artifact. For a local package, use the development fallback below and choose **Package** in Adobe UXP Developer Tool.
 
 ### Development fallback
 
@@ -22,15 +22,16 @@ The workflow builds the installer from the exact tested source and uploads it as
 
 ## Use
 
-1. Open an RGB photo and select the photo layer you want to retouch. Enable **Use all visible layers** when you want to analyse the visible composite instead.
+The panel is split into three tabs: **Detect**, **Protect**, and **Retouch**. The active tab's content scrolls vertically when the panel is too short to show all its controls. **Remove blemishes** and the status message remain in a fixed footer, so the main action is always reachable.
+
+1. Open an RGB photo and select the photo layer you want to retouch. Enable **Analyse all visible layers** when you want to analyse the visible composite instead.
 2. Optionally select the skin first with Lasso or Quick Selection. The plugin limits the analysis and result to that selection, with a little context retained around it for matching.
-3. Click **Preview detected areas**. The temporary pink overlay shows what the detector proposes.
-4. Adjust **Sensitivity** and **Maximum blemish size**, then preview again.
-5. Protect any moles, birthmarks or shadows you want to keep. By default, **Preserve soft natural shadows** already filters many broad nose and ear shadows.
-6. Adjust **Retouch strength**, then click **Remove blemishes** at the bottom of the panel.
+3. In **Detect**, adjust **Sensitivity** and **Maximum blemish size**, then click **Preview detected areas**. The temporary pink overlay shows what the detector proposes.
+4. In **Protect**, protect any moles, birthmarks or shadows you want to keep. By default, **Preserve soft natural shadows** already filters many broad nose and ear shadows.
+5. In **Retouch**, adjust **Retouch strength**, then click the always-visible **Remove blemishes** button in the footer.
 6. The correction is written to a new **Blemish removal** layer. Reduce its opacity or erase parts of it to fine-tune the result.
 
-The panel text follows Photoshop's selected UI theme, so it remains light on dark themes and dark on light themes for contrast. The protection tools are grouped together, and the apply action is kept at the bottom as the final step.
+The panel text follows Photoshop's selected UI theme, so it remains light on dark themes and dark on light themes for contrast. Tabs can be changed with the mouse or the left/right arrow keys when a tab has keyboard focus.
 
 ### Keep moles and birthmarks
 
