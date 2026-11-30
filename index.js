@@ -18,6 +18,42 @@ function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
 
 function status(msg, isErr) { const el = $("status"); el.textContent = msg; el.className = isErr ? "err" : ""; }
 
+function activateTab(selectedTab) {
+  const tabs = document.querySelectorAll('[role="tab"]');
+  Array.prototype.forEach.call(tabs, function (tab) {
+    const active = tab === selectedTab;
+    tab.setAttribute("aria-selected", active ? "true" : "false");
+    tab.setAttribute("tabindex", active ? "0" : "-1");
+  });
+
+  const selectedPanel = selectedTab.getAttribute("aria-controls");
+  const panels = document.querySelectorAll(".tab-panel");
+  Array.prototype.forEach.call(panels, function (panel) {
+    panel.hidden = panel.id !== selectedPanel;
+  });
+
+  const scroller = $("panel-scroll");
+  if (scroller) scroller.scrollTop = 0;
+}
+
+function initTabs() {
+  const tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  tabs.forEach(function (tab, index) {
+    tab.addEventListener("click", function () { activateTab(tab); });
+    tab.addEventListener("keydown", function (event) {
+      let next = index;
+      if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+      else if (event.key === "ArrowLeft") next = (index + tabs.length - 1) % tabs.length;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = tabs.length - 1;
+      else return;
+      event.preventDefault();
+      tabs[next].focus();
+      activateTab(tabs[next]);
+    });
+  });
+}
+
 function busy(on) {
   ["btn-preview", "btn-apply", "btn-mark", "btn-paint", "btn-clear"].forEach(function (id) {
     const b = $(id); if (!b) return;
@@ -383,6 +419,7 @@ async function clearMarks() {
 
 function init() {
   loadPrefs();
+  initTabs();
   refreshLabels();
   ["sens", "size", "str"].forEach(function (id) {
     $(id).addEventListener("input", refreshLabels);
@@ -394,6 +431,6 @@ function init() {
   $("btn-mark").addEventListener("click", function () { markSelection(); });
   $("btn-paint").addEventListener("click", function () { paintMarks(); });
   $("btn-clear").addEventListener("click", function () { clearMarks(); });
-  status("Optional: select the skin first. Then press Preview spots.");
+  status("Select a tab above. Remove blemishes stays available below.");
 }
 init();
