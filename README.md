@@ -1,4 +1,4 @@
-# Blemish Healer for Photoshop
+# Blemish Healer 1.2.0 for Photoshop
 
 A non-AI, classical image-processing retouching panel for Photoshop. It detects small red or dark blemishes, previews the proposed areas, and writes the correction to a separate layer so the original photo stays untouched.
 
@@ -24,17 +24,23 @@ The package is a ZIP-based UXP `.ccx` containing the manifest and panel files at
 
 1. Open an RGB photo and select the photo layer you want to retouch. Enable **Use all visible layers** when you want to analyse the visible composite instead.
 2. Optionally select the skin first with Lasso or Quick Selection. The plugin limits the analysis and result to that selection, with a little context retained around it for matching.
-3. Click **Preview spots**. The temporary pink overlay shows what the detector proposes.
-4. Adjust **Sensitivity** and **Max spot size**, preview again, then click **Remove blemishes**.
+3. Click **Preview detected areas**. The temporary pink overlay shows what the detector proposes.
+4. Adjust **Sensitivity** and **Maximum blemish size**, then preview again.
+5. Protect any moles, birthmarks or shadows you want to keep. By default, **Preserve soft natural shadows** already filters many broad nose and ear shadows.
+6. Adjust **Retouch strength**, then click **Remove blemishes** at the bottom of the panel.
 5. The correction is written to a new **Blemish removal** layer. Reduce its opacity or erase parts of it to fine-tune the result.
+
+The panel text follows Photoshop's selected UI theme, so it remains light on dark themes and dark on light themes for contrast. The protection tools are grouped together, and the apply action is kept at the bottom as the final step.
 
 ### Keep moles and birthmarks
 
-- Select the area with the Elliptical Marquee or Lasso and click **Mark selection as protected**, or
-- Click **Paint protect marks** and paint over the marks on the red helper layer.
-- Click **Clear all marks** to remove the protection layer.
+- Select the area with the Elliptical Marquee or Lasso and click **Protect selected area**, or
+- Click **Paint protection marks** and paint over the areas to keep on the red helper layer.
+- Click **Clear protection marks** to remove the protection layer.
 
 Protected areas and a small surrounding margin are excluded from both detection and donor sampling.
+
+By default, the detector also preserves broad, low-chroma tonal gradients that resemble soft cast shadows (for example around the nose or ear). This is a conservative heuristic, not semantic face understanding: unusually large, dark, low-colour-contrast blemishes may also be left alone. Turn off **Preserve soft natural shadows** to restore the previous detection behaviour for a specific edit.
 
 ## Settings
 
@@ -45,6 +51,7 @@ Protected areas and a small surrounding margin are excluded from both detection 
 | Strength | Controls how strongly the correction is blended into the result layer. |
 | Use all visible layers | Analyses the visible composite. Blemish Healer's own helper and result layers are temporarily excluded to prevent re-processing its previous output. |
 | Only touch skin-coloured areas | Uses a conservative skin-colour gate to avoid hair, clothing and background. |
+| Preserve soft natural shadows | Skips broad, smooth, low-colour-contrast dark regions that resemble cast shadows. Compact dark spots remain eligible. |
 
 ## How it works
 

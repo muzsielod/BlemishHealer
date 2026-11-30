@@ -3,55 +3,111 @@
 <head>
   <meta charset="utf-8">
   <style>
-    body { margin: 0; padding: 10px 12px 18px; font-size: 12px; }
-    h4 { margin: 16px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.65; }
-    h4.first { margin-top: 0; }
-    .row { margin-bottom: 8px; }
-    .head { display: flex; flex-direction: row; justify-content: space-between; }
-    .val { opacity: 0.75; }
+    body {
+      margin: 0;
+      padding: 12px 12px 18px;
+      background-color: var(--uxp-host-background-color, #252525);
+      color: var(--uxp-host-text-color, #f5f5f5);
+      font-size: var(--uxp-host-font-size, 12px);
+    }
+    header { margin: 0 0 14px; }
+    h1 { margin: 0 0 4px; font-size: 16px; font-weight: 700; color: var(--uxp-host-text-color, #f5f5f5); }
+    h4 {
+      margin: 0 0 9px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.045em;
+      text-transform: uppercase;
+      color: var(--uxp-host-label-text-color, var(--uxp-host-text-color, #f5f5f5));
+    }
+    .section {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--uxp-host-border-color, #555);
+    }
+    .section.first { margin-top: 0; padding-top: 0; border-top: 0; }
+    .row { margin-bottom: 11px; }
+    .head { display: flex; flex-direction: row; justify-content: space-between; align-items: baseline; }
+    .head sp-label { color: var(--uxp-host-label-text-color, var(--uxp-host-text-color, #f5f5f5)); }
+    .val { color: var(--uxp-host-text-color, #f5f5f5); font-variant-numeric: tabular-nums; }
     sp-slider { width: 100%; }
-    .btns sp-button { width: 100%; margin: 0 0 6px 0; }
-    .hint { opacity: 0.65; font-size: 11px; line-height: 1.4; margin: 2px 0 8px; }
-    #status { margin-top: 12px; min-height: 34px; line-height: 1.45; }
-    #status.err { color: #ff6b6b; }
+    .hint {
+      margin: 3px 0 8px;
+      color: var(--uxp-host-text-color-secondary, #c5c5c5);
+      font-size: var(--uxp-host-font-size-smaller, 11px);
+      line-height: 1.45;
+    }
+    .check { margin: 7px 0; }
+    .btns sp-button { display: block; width: 100%; margin: 0 0 7px; }
+    .final-action {
+      margin-top: 16px;
+      padding-top: 13px;
+      border-top: 1px solid var(--uxp-host-border-color, #555);
+    }
+    #btn-apply { width: 100%; margin-top: 9px; }
+    #status {
+      margin-top: 12px;
+      min-height: 34px;
+      line-height: 1.45;
+      color: var(--uxp-host-text-color, #f5f5f5);
+    }
+    #status.err { color: #ff7777; }
   </style>
 </head>
 <body>
-  <h4 class="first">Detection</h4>
+  <header>
+    <h1>Blemish Healer</h1>
+    <div class="hint">A natural-looking, non-destructive skin cleanup. Preview first; the original photo stays untouched.</div>
+  </header>
 
-  <div class="row">
-    <div class="head"><sp-label>Sensitivity</sp-label><span class="val" id="v-sens"></span></div>
-    <sp-slider id="sens" min="0" max="100" value="50"></sp-slider>
-    <div class="hint">Higher finds fainter spots, but also more false hits. Check with Preview first.</div>
-  </div>
+  <section class="section first">
+    <h4>1 · Detection</h4>
+    <div class="row">
+      <div class="head"><sp-label>Sensitivity</sp-label><span class="val" id="v-sens"></span></div>
+      <sp-slider id="sens" min="0" max="100" value="50"></sp-slider>
+      <div class="hint">Higher values find fainter blemishes, but may include more false positives.</div>
+    </div>
 
-  <div class="row">
-    <div class="head"><sp-label>Max spot size</sp-label><span class="val" id="v-size"></span></div>
-    <sp-slider id="size" min="3" max="30" value="12"></sp-slider>
-    <div class="hint">Anything bigger (moles, shadows, birthmarks) is left alone.</div>
-  </div>
+    <div class="row">
+      <div class="head"><sp-label>Maximum blemish size</sp-label><span class="val" id="v-size"></span></div>
+      <sp-slider id="size" min="3" max="30" value="12"></sp-slider>
+      <div class="hint">Larger marks, shadows and birthmarks are deliberately left alone.</div>
+    </div>
 
-  <div class="row">
-    <div class="head"><sp-label>Strength</sp-label><span class="val" id="v-str"></span></div>
-    <sp-slider id="str" min="10" max="100" value="100"></sp-slider>
-  </div>
+    <div class="check"><sp-checkbox id="skin" checked>Limit detection to skin tones</sp-checkbox></div>
+    <div class="hint">Helps avoid hair, eyes, clothing and the background.</div>
+    <div class="check"><sp-checkbox id="shadows" checked>Preserve soft natural shadows</sp-checkbox></div>
+    <div class="hint">Conservatively skips broad, smooth dark areas with little colour change, such as many nose and ear shadows. Turn this off only when you want to retouch a dark, low-colour mark.</div>
+    <div class="check"><sp-checkbox id="merged">Analyse all visible layers</sp-checkbox></div>
+  </section>
 
-  <div class="row"><sp-checkbox id="merged">Use all visible layers</sp-checkbox></div>
-  <div class="row"><sp-checkbox id="skin" checked>Only touch skin-coloured areas</sp-checkbox></div>
+  <section class="section">
+    <h4>2 · Preview before applying</h4>
+    <div class="hint">Select the skin first with Lasso or Quick Selection for a more focused pass. The pink overlay shows what the plugin proposes to remove.</div>
+    <div class="btns">
+      <sp-button id="btn-preview" variant="secondary">Preview detected areas</sp-button>
+    </div>
+  </section>
 
-  <div class="btns">
-    <sp-button id="btn-preview" variant="secondary">Preview spots</sp-button>
+  <section class="section">
+    <h4>3 · Protect areas to keep</h4>
+    <div class="hint">Protect moles, birthmarks or a shadow that you want to keep. Select an area first, or paint protection marks over it.</div>
+    <div class="btns">
+      <sp-button id="btn-mark" variant="secondary">Protect selected area</sp-button>
+      <sp-button id="btn-paint" variant="secondary">Paint protection marks</sp-button>
+      <sp-button id="btn-clear" variant="secondary">Clear protection marks</sp-button>
+    </div>
+  </section>
+
+  <section class="final-action">
+    <h4>4 · Retouch</h4>
+    <div class="row">
+      <div class="head"><sp-label>Retouch strength</sp-label><span class="val" id="v-str"></span></div>
+      <sp-slider id="str" min="10" max="100" value="100"></sp-slider>
+      <div class="hint">The correction is created on a separate layer. Lower that layer's opacity for even finer control.</div>
+    </div>
     <sp-button id="btn-apply" variant="cta">Remove blemishes</sp-button>
-  </div>
-  <div class="hint">Tip: select the skin first (Lasso / Quick Selection) - the plugin then only works inside it, and faster.</div>
-
-  <h4>Moles &amp; birthmarks to keep</h4>
-  <div class="hint">Select the spot (Elliptical Marquee or Lasso, hold Shift to add several) and press Mark. Or paint over them with a brush on the marks layer.</div>
-  <div class="btns">
-    <sp-button id="btn-mark" variant="secondary">Mark selection as protected</sp-button>
-    <sp-button id="btn-paint" variant="secondary">Paint protect marks</sp-button>
-    <sp-button id="btn-clear" variant="secondary">Clear all marks</sp-button>
-  </div>
+  </section>
 
   <div id="status" role="status" aria-live="polite"></div>
 

@@ -23,6 +23,8 @@ jobs:
           node-version: 20
       - name: Test image-processing core
         run: node tests/test_core.js
+      - name: Test panel UI
+        run: node tests/test_ui.js
       - name: Test CCX packaging
         run: node tests/test_package.js
 
