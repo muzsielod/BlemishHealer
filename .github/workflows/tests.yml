@@ -1,0 +1,47 @@
+name: Tests and CCX package
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: Tests
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Test image-processing core
+        run: node tests/test_core.js
+      - name: Test CCX packaging
+        run: node tests/test_package.js
+
+  package:
+    name: Build installable CCX
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build CCX
+        run: node scripts/package.js
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlemishHealer-CCX
+          path: dist/BlemishHealer.ccx
+          if-no-files-found: error

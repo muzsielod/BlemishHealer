@@ -1,0 +1,75 @@
+"use strict";
+
+const assert = require("assert");
+const Core = require("../core.js");
+
+function solidRgb(width, height, rgb) {
+  const out = new Uint8Array(width * height * 3);
+  for (let i = 0; i < width * height; i++) {
+    out[i * 3] = rgb[0];
+    out[i * 3 + 1] = rgb[1];
+    out[i * 3 + 2] = rgb[2];
+  }
+  return out;
+}
+
+assert.strictEqual(Core.thresholdFor(0), 12);
+assert(Math.abs(Core.thresholdFor(100) - 2.2) < 1e-9);
+assert(Core.thresholdFor(80) < Core.thresholdFor(20));
+assert.strictEqual(Core.chooseScale(100, 100, 24), 1);
+assert.throws(() => Core.chooseScale(0, 100, 24), /positive/);
+assert.throws(() => Core.detect(new Uint8Array(3), 2, 2, { maxSize: 12 }), /exactly width/);
+assert.throws(() => Core.detect(new Uint8Array(12), 2, 2, { maxSize: 0 }), /greater than zero/);
+assert.throws(() => Core.detect(new Uint8Array(12), 2, 2, { maxSize: 12, selMask: new Uint8Array(3) }), /Selection mask/);
+
+const smallW = 96, smallH = 80;
+const flat = solidRgb(smallW, smallH, [190, 140, 120]);
+const flatDetection = Core.detect(flat, smallW, smallH, {
+  sens: 50, maxSize: 24, autoSkin: false
+});
+assert.strictEqual(flatDetection.spots.length, 0, "a uniform image should not produce blemishes");
+assert.strictEqual(flatDetection.w, smallW);
+assert.strictEqual(flatDetection.h, smallH);
+
+// Odd dimensions force a 2x reduction. The last partial tile must be sampled, not silently dropped.
+const edgeW = 1733, edgeH = 1733;
+const edgeRgb = solidRgb(edgeW, edgeH, [190, 140, 120]);
+const last = (edgeW * edgeH - 1) * 3;
+edgeRgb[last] = 30;
+edgeRgb[last + 1] = 55;
+edgeRgb[last + 2] = 220;
+const edgeDetection = Core.detect(edgeRgb, edgeW, edgeH, {
+  sens: 50, maxSize: 48, autoSkin: true
+});
+assert.strictEqual(edgeDetection.f, 2);
+assert.strictEqual(edgeDetection.w, Math.ceil(edgeW / edgeDetection.f));
+assert.strictEqual(edgeDetection.h, Math.ceil(edgeH / edgeDetection.f));
+assert.strictEqual(
+  edgeDetection.skin[edgeDetection.skin.length - 1],
+  0,
+  "the bottom-right partial tile must use the actual edge pixel"
+);
+
+const previewDet = {
+  f: 1, W: 11, H: 11, w: 11, h: 11, grow: 2,
+  spots: [{ x0: 5, y0: 5, x1: 5, y1: 5, start: 0, end: 1 }],
+  queue: Int32Array.from([5 * 11 + 5])
+};
+const preview = Core.preview(previewDet, {});
+assert.strictEqual(preview.count, 1);
+assert(preview.rgba instanceof Uint8Array);
+let previewAlpha = 0;
+for (let i = 3; i < preview.rgba.length; i += 4) previewAlpha = Math.max(previewAlpha, preview.rgba[i]);
+assert(previewAlpha > 0, "preview should paint a visible overlay");
+
+(async function testEmptyHeal() {
+  const empty = await Core.heal(new Uint8Array(10 * 10 * 3), 10, 10, {
+    f: 1, w: 10, h: 10, W: 10, H: 10, grow: 2, spots: []
+  });
+  assert.strictEqual(empty.count, 0);
+  assert.strictEqual(empty.w, 0);
+  console.log("Blemish Healer core tests passed.");
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
