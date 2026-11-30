@@ -1,10 +1,10 @@
 {
   "name": "blemish-healer-uxp",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Non-AI blemish retouching panel for Adobe Photoshop UXP",
   "scripts": {
-    "test": "node tests/test_core.js && node tests/test_package.js",
+    "test": "node tests/test_core.js && node tests/test_ui.js && node tests/test_package.js",
     "package": "node scripts/package.js"
   },
   "engines": {
