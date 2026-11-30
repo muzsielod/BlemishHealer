@@ -15,11 +15,26 @@ assert(/<sp-checkbox id="shadows" checked>/.test(html), "soft shadow preservatio
 assert(html.includes("Preview before applying"), "panel should make preview-first workflow clear");
 assert(html.includes("Retouch strength"), "panel should group strength with the final retouch step");
 
+const tabs = Array.from(html.matchAll(/<button[^>]*role="tab"[^>]*id="([^"]+)"/g)).map((m) => m[1]);
+assert.deepStrictEqual(tabs, ["tab-detection", "tab-protection", "tab-retouch"], "the panel should have three focused tabs");
+assert(html.includes('id="panel-scroll"'), "the tab content should have its own scroll container");
+assert(/overflow-y:\s*auto/.test(html), "the panel content should scroll vertically when it exceeds the available height");
+assert(/min-height:\s*0/.test(html), "the flex scroll container should be allowed to shrink inside the panel");
+
+const scrollStart = html.indexOf('<main id="panel-scroll">');
+const scrollEnd = html.indexOf("</main>", scrollStart);
+const footerStart = html.indexOf("<footer", scrollEnd);
+const applyButton = html.indexOf('id="btn-apply"');
+assert(scrollStart >= 0 && scrollEnd > scrollStart, "tab content should be wrapped in a main scroll region");
+assert(footerStart > scrollEnd && applyButton > footerStart, "the Apply action should stay outside the scroll region in the fixed footer");
+
 const buttons = Array.from(html.matchAll(/<sp-button[^>]*id="([^"]+)"/g)).map((m) => m[1]);
 assert.strictEqual(buttons[0], "btn-preview", "preview should be the first action");
-assert.strictEqual(buttons[buttons.length - 1], "btn-apply", "Remove blemishes must be the final button");
+assert.strictEqual(buttons[buttons.length - 1], "btn-apply", "Remove blemishes must remain the final action");
 assert.strictEqual(buttons.filter((id) => id === "btn-apply").length, 1, "there should be one apply action");
 
+assert(js.includes("function activateTab(selectedTab)"), "the tab selection handler should be present");
+assert(js.includes('"ArrowRight"') && js.includes('"ArrowLeft"'), "tabs should support left/right keyboard navigation");
 assert(js.includes('avoidShadows: !!$("shadows").checked'), "the shadow preference must reach detection");
 assert(js.includes('localStorage.getItem("bh.avoidShadows")'), "the shadow preference should be restored");
 assert(js.includes('localStorage.setItem("bh.avoidShadows"'), "the shadow preference should be saved");
