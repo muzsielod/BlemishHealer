@@ -603,9 +603,17 @@ async function heal(rgb, W, H, det, o, hooks) {
     }
     const ix = new Int32Array(ni), iy = new Int32Array(ni);
     for (let k = 0; k < ni; k++) { ix[k] = bx0 + (sI[k] % bw); iy[k] = by0 + ((sI[k] / bw) | 0); }
-    let tM = 0, tV = 0;                                   // roughness of the surroundings (green channel)
-    for (let k = 0; k < nr; k++) tM += tr[k * 3 + 1]; tM /= nr;
-    for (let k = 0; k < nr; k++) { const d = tr[k * 3 + 1] - tM; tV += d * d; } tV /= nr;
+    // Estimate the target skin texture in luminance, not a single colour channel.
+    // Matching texture in both directions avoids choosing a donor that is either waxier
+    // or noticeably grainier than the skin surrounding the blemish.
+    let tM = 0, tV = 0;
+    for (let k = 0; k < nr; k++) tM += 0.299 * tr[k * 3] + 0.587 * tr[k * 3 + 1] + 0.114 * tr[k * 3 + 2];
+    tM /= nr;
+    for (let k = 0; k < nr; k++) {
+      const lum = 0.299 * tr[k * 3] + 0.587 * tr[k * 3 + 1] + 0.114 * tr[k * 3 + 2];
+      const d = lum - tM; tV += d * d;
+    }
+    tV /= nr;
 
     function evalOffset(dx, dy) {
       for (let k = 0; k < nr; k++) {
@@ -616,10 +624,15 @@ async function heal(rgb, W, H, det, o, hooks) {
       for (let k = 0; k < ni; k++) {
         const x = ix[k] + dx, y = iy[k] + dy;
         if (x < 0 || y < 0 || x >= W || y >= H || !donorOK[widx(x, y)]) return -1;
-        im += rgb[(y * W + x) * 3 + 1];
+        const q = (y * W + x) * 3;
+        im += 0.299 * rgb[q] + 0.587 * rgb[q + 1] + 0.114 * rgb[q + 2];
       }
       im /= ni;
-      for (let k = 0; k < ni; k++) { const d = rgb[((iy[k] + dy) * W + ix[k] + dx) * 3 + 1] - im; iv += d * d; }
+      for (let k = 0; k < ni; k++) {
+        const x = ix[k] + dx, y = iy[k] + dy, q = (y * W + x) * 3;
+        const lum = 0.299 * rgb[q] + 0.587 * rgb[q + 1] + 0.114 * rgb[q + 2];
+        const d = lum - im; iv += d * d;
+      }
       iv /= ni;
       let cost = 0;
       for (let c = 0; c < 3; c++) {
@@ -627,7 +640,8 @@ async function heal(rgb, W, H, det, o, hooks) {
         for (let k = 0; k < nr; k++) { const d = tr[k * 3 + c] - rgb[((ry[k] + dy) * W + rx[k] + dx) * 3 + c]; s1 += d; s2 += d * d; }
         cost += s2 / nr - (s1 / nr) * (s1 / nr);
       }
-      return cost + 0.5 * Math.max(0, iv - 1.5 * tV);     // prefer donors that are as smooth as the surroundings
+      const textureMismatch = Math.abs(iv - tV);
+      return cost + 0.75 * textureMismatch;
     }
 
     const Rb = Math.sqrt(Dc * Dc * 2) / 2 + R + bandW + 1, L0 = 2 * Rb;
