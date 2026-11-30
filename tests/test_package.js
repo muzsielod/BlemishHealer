@@ -41,5 +41,5 @@ for (const name of ["manifest.json", "index.html", "index.js", "core.js"]) {
 const manifest = JSON.parse(files.get("manifest.json").toString("utf8"));
 assert.strictEqual(manifest.host.app, "PS");
 assert.strictEqual(manifest.main, "index.html");
-assert.strictEqual(manifest.version, "1.2.0");
+assert.strictEqual(manifest.version, "1.3.0");
 console.log("Blemish Healer CCX package tests passed.");
