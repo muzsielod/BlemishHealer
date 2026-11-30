@@ -180,6 +180,10 @@ function thresholdFor(sens) { return 12 * Math.pow(2.2 / 12, clamp(sens, 0, 100)
 
 // Detection runs on a reduced copy (<= ~3 MP) so it stays fast on 24 MP files.
 function chooseScale(W, H, maxSize) {
+  if (!Number.isInteger(W) || W < 1 || !Number.isInteger(H) || H < 1 ||
+      !Number.isFinite(maxSize) || maxSize <= 0) {
+    throw new RangeError("Image dimensions and maximum spot size must be positive numbers.");
+  }
   const byCount = Math.ceil(Math.sqrt((W * H) / 3.0e6));
   const bySize = Math.max(1, Math.floor(maxSize / 12));
   return Math.max(1, Math.min(byCount, bySize));
@@ -225,10 +229,27 @@ function quantile(vals, valid, n, q, maxV) {
  *   protect  optional Uint8 W*H (non-zero = moles / birthmarks that must be left alone)
  */
 function detect(rgb, W, H, o) {
-  const f = chooseScale(W, H, o.maxSize);
-  const w = Math.max(1, Math.floor(W / f)), h = Math.max(1, Math.floor(H / f)), n = w * h;
-  const grow = o.grow != null ? o.grow : defaultGrow(f, o.maxSize);
-  const dMaxW = o.maxSize / f;
+  o = o || {};
+  if (!Number.isInteger(W) || W < 1 || !Number.isInteger(H) || H < 1) {
+    throw new RangeError("Image width and height must be positive integers.");
+  }
+  const pixelCount = W * H;
+  if (!Number.isSafeInteger(pixelCount) || !rgb || typeof rgb.length !== "number" || rgb.length !== pixelCount * 3) {
+    throw new RangeError("Expected an RGB pixel buffer containing exactly width × height × 3 values.");
+  }
+  const maxSize = o.maxSize == null ? 12 : Number(o.maxSize);
+  const sensitivity = o.sens == null ? 50 : Number(o.sens);
+  if (!Number.isFinite(maxSize) || maxSize <= 0) throw new RangeError("Maximum spot size must be greater than zero.");
+  if (!Number.isFinite(sensitivity)) throw new RangeError("Sensitivity must be a finite number.");
+  if (o.selMask && o.selMask.length !== pixelCount) throw new RangeError("Selection mask dimensions do not match the image.");
+  if (o.protect && o.protect.length !== pixelCount) throw new RangeError("Protection mask dimensions do not match the image.");
+  if (o.grow != null && (!Number.isFinite(Number(o.grow)) || Number(o.grow) < 0)) throw new RangeError("Healing margin must be zero or greater.");
+  o = Object.assign({}, o, { maxSize: maxSize, sens: clamp(sensitivity, 0, 100) });
+  const f = chooseScale(W, H, maxSize);
+  // Ceil is important: the last partial tile must still be analysed on odd-sized images.
+  const w = Math.max(1, Math.ceil(W / f)), h = Math.max(1, Math.ceil(H / f)), n = w * h;
+  const grow = o.grow != null ? Number(o.grow) : defaultGrow(f, maxSize);
+  const dMaxW = maxSize / f;
 
   // ---- reduced working copy: green channel, redness (R-G), skin flag, protect flag, outside-selection flag
   const G = new Float32Array(n), RG = new Float32Array(n);
@@ -236,21 +257,23 @@ function detect(rgb, W, H, o) {
   const area = f * f;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      let sr = 0, sg = 0, sb = 0, ss = 0, pp = 0;
-      for (let dy = 0; dy < f; dy++) {
+      let sr = 0, sg = 0, sb = 0, ss = 0, pp = 0, samples = 0;
+      for (let dy = 0; dy < f && y * f + dy < H; dy++) {
         let p = (y * f + dy) * W + x * f;
-        for (let dx = 0; dx < f; dx++, p++) {
+        for (let dx = 0; dx < f && x * f + dx < W; dx++, p++) {
           const q = p * 3;
           sr += rgb[q]; sg += rgb[q + 1]; sb += rgb[q + 2];
           if (o.selMask) ss += o.selMask[p];
           if (o.protect && o.protect[p]) pp = 1;
+          samples++;
         }
       }
-      const i = y * w + x, r = sr / area, g = sg / area, b = sb / area;
+      const denom = samples || 1;
+      const i = y * w + x, r = sr / denom, g = sg / denom, b = sb / denom;
       G[i] = g; RG[i] = 100 * Math.log((r + 8) / (g + 8));   // colour ratio R/G in %: blemishes shift it, plain shading barely does
       skin[i] = (!o.autoSkin || isSkin(r, g, b)) ? 1 : 0;
       white[i] = (0.299 * r + 0.587 * g + 0.114 * b > 170 && r - b < 28) ? 1 : 0;   // teeth, eye whites, hot highlights
-      if (o.selMask && ss / area < 128) outSel[i] = 1;
+      if (o.selMask && ss / denom < 128) outSel[i] = 1;
       prot[i] = pp;
     }
   }
@@ -504,10 +527,13 @@ function preview(det, o) {
  * o: { strength 0..100, selMask? }
  */
 async function heal(rgb, W, H, det, o, hooks) {
+  o = o || {};
   hooks = hooks || {};
   const f = det.f, w = det.w, spots = det.spots;
   const grow = det.grow, F = Math.max(2, Math.round(grow * 0.6)), R = grow + F, ringW = 2;
-  const strength = clamp(o.strength == null ? 100 : o.strength, 0, 100) / 100;
+  const requestedStrength = o.strength == null ? 100 : Number(o.strength);
+  if (!Number.isFinite(requestedStrength)) throw new RangeError("Healing strength must be a finite number.");
+  const strength = clamp(requestedStrength, 0, 100) / 100;
   const sel = o.selMask || null;
   const fp = footprint(det, R + 1);
   const result = { rgba: null, x: fp.x, y: fp.y, w: fp.w, h: fp.h, count: 0, skipped: 0 };

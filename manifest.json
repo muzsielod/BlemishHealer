@@ -1,7 +1,7 @@
 {
   "id": "com.local.blemishhealer",
   "name": "Blemish Healer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "main": "index.html",
   "manifestVersion": 5,
   "host": {
@@ -12,10 +12,25 @@
     {
       "type": "panel",
       "id": "blemishHealerPanel",
-      "label": { "default": "Blemish Healer" },
-      "minimumSize": { "width": 230, "height": 300 },
-      "preferredDockedSize": { "width": 280, "height": 560 },
-      "preferredFloatingSize": { "width": 320, "height": 620 }
+      "label": {
+        "default": "Blemish Healer"
+      },
+      "minimumSize": {
+        "width": 230,
+        "height": 300
+      },
+      "preferredDockedSize": {
+        "width": 280,
+        "height": 560
+      },
+      "preferredFloatingSize": {
+        "width": 320,
+        "height": 620
+      },
+      "maximumSize": {
+        "width": 600,
+        "height": 1200
+      }
     }
   ]
 }

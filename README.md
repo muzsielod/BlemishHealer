@@ -1,0 +1,73 @@
+# Blemish Healer for Photoshop
+
+A non-AI, classical image-processing retouching panel for Photoshop. It detects small red or dark blemishes, previews the proposed areas, and writes the correction to a separate layer so the original photo stays untouched.
+
+**Requirements:** desktop Photoshop 2022 (23.3) or newer, on Windows or macOS. RGB documents are required.
+
+## Install
+
+1. Download [`dist/BlemishHealer.ccx`](dist/BlemishHealer.ccx) from this branch.
+2. Close Photoshop if it is open.
+3. Double-click `BlemishHealer.ccx`. Creative Cloud Desktop should open and ask to install the local plugin. Review the prompt and choose **Install**.
+4. Reopen Photoshop and choose **Plugins → Blemish Healer**.
+
+The package is a ZIP-based UXP `.ccx` containing the manifest and panel files at its root. If Creative Cloud Desktop does not recognise it, use the development fallback below and package it with Adobe UXP Developer Tool.
+
+### Development fallback
+
+1. Install **UXP Developer Tool** from the Creative Cloud desktop app.
+2. Start Photoshop and UXP Developer Tool.
+3. Choose **Add Plugin**, select this repository's `manifest.json`, then use the plugin row's **Load** action.
+4. To create a package with Adobe's tool, choose **Package** from that plugin row's actions menu and select an output folder.
+
+## Use
+
+1. Open an RGB photo and select the photo layer you want to retouch. Enable **Use all visible layers** when you want to analyse the visible composite instead.
+2. Optionally select the skin first with Lasso or Quick Selection. The plugin limits the analysis and result to that selection, with a little context retained around it for matching.
+3. Click **Preview spots**. The temporary pink overlay shows what the detector proposes.
+4. Adjust **Sensitivity** and **Max spot size**, preview again, then click **Remove blemishes**.
+5. The correction is written to a new **Blemish removal** layer. Reduce its opacity or erase parts of it to fine-tune the result.
+
+### Keep moles and birthmarks
+
+- Select the area with the Elliptical Marquee or Lasso and click **Mark selection as protected**, or
+- Click **Paint protect marks** and paint over the marks on the red helper layer.
+- Click **Clear all marks** to remove the protection layer.
+
+Protected areas and a small surrounding margin are excluded from both detection and donor sampling.
+
+## Settings
+
+| Setting | Effect |
+|---|---|
+| Sensitivity | Higher values detect fainter spots, with more false positives. Preview before applying. |
+| Max spot size | Sets the largest blemish diameter to touch. Larger moles, shadows and birthmarks are left alone. |
+| Strength | Controls how strongly the correction is blended into the result layer. |
+| Use all visible layers | Analyses the visible composite. Blemish Healer's own helper and result layers are temporarily excluded to prevent re-processing its previous output. |
+| Only touch skin-coloured areas | Uses a conservative skin-colour gate to avoid hair, clothing and background. |
+
+## How it works
+
+The detector compares local green-channel brightness and red/green colour ratio against a nearby skin-colour background. It uses connected candidate regions, size and shape filters, local contrast checks, skin-context checks, and protected-area masks. For each accepted spot it searches for a nearby clean skin patch, matches the boundary colour, and blends the fill with a feathered mask.
+
+There is no AI model, cloud processing, telemetry, or network access.
+
+## Build and test
+
+Node.js 20 or newer is recommended. From the repository root:
+
+```sh
+node tests/test_core.js
+node tests/test_package.js
+node scripts/package.js
+```
+
+The package script writes `dist/BlemishHealer.ccx`. It includes only the four runtime files needed by Photoshop. The GitHub Actions workflow runs the regression tests on Windows and Ubuntu and uploads a fresh CCX build as an artifact.
+
+## Limits
+
+- RGB colour mode only; other Photoshop colour modes are refused.
+- Hairlines, eyes, lips, face edges and areas without enough clean surrounding skin are deliberately skipped rather than guessed.
+- Freckles may be preserved at default sensitivity; faint spots may require a higher setting.
+- Large shadows, scars, rosacea and broad tonal variation are outside the tool's scope.
+- Automated tests cover synthetic inputs and package structure. Always inspect the preview and test the installer in your own Photoshop/Creative Cloud installation before using it on production work.

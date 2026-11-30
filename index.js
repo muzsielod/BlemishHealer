@@ -84,8 +84,11 @@ function walk(layers, fn) {
 }
 function findLayer(doc, pred) { let hit = null; walk(doc.layers, function (l) { if (!hit && pred(l)) hit = l; }); return hit; }
 function allLayers(doc, pred) { const out = []; walk(doc.layers, function (l) { if (pred(l)) out.push(l); }); return out; }
-function isOverlay(l) { return l.name === PROTECT || l.name.indexOf(PREVIEW) === 0; }
-function isHelper(l) { return !!l && (isOverlay(l) || l.name.indexOf(RESULT) === 0); }
+function isGenerated(l) {
+  const name = String(l && l.name || "");
+  return name === PROTECT || name.indexOf(PREVIEW) === 0 || name.indexOf(RESULT) === 0;
+}
+function isHelper(l) { return !!l && isGenerated(l); }
 
 // The layer to retouch: the active one (or, if a helper layer is active, the photo layer used last). null = use the merged image.
 function pickTarget(doc) {
@@ -118,37 +121,45 @@ async function readRGB(doc, layer, bounds) {
   const opt = { documentID: doc.id, sourceBounds: bounds, colorSpace: "RGB", componentSize: 8, applyAlpha: true };
   if (layer) opt.layerID = layer.id;
   const res = await imaging.getPixels(opt);
-  const img = res.imageData, w = img.width, h = img.height, comps = img.components;
-  let data = await img.getData({ chunky: true });
-  const profile = img.colorProfile;
-  img.dispose();
-  if (comps === 4) {
-    const rgb = new Uint8Array(w * h * 3);
-    for (let i = 0, j = 0, k = 0; i < w * h; i++, j += 4, k += 3) { rgb[k] = data[j]; rgb[k + 1] = data[j + 1]; rgb[k + 2] = data[j + 2]; }
-    data = rgb;
+  const img = res.imageData;
+  try {
+    const w = img.width, h = img.height, comps = img.components;
+    let data = await img.getData({ chunky: true });
+    const profile = img.colorProfile;
+    if (comps === 4) {
+      const rgb = new Uint8Array(w * h * 3);
+      for (let i = 0, j = 0, k = 0; i < w * h; i++, j += 4, k += 3) { rgb[k] = data[j]; rgb[k + 1] = data[j + 1]; rgb[k + 2] = data[j + 2]; }
+      data = rgb;
+    }
+    const sb = res.sourceBounds || bounds;      // Photoshop may trim the request to where the layer really has pixels
+    return { data: data, w: w, h: h, left: sb.left, top: sb.top, profile: profile };
+  } finally {
+    if (img && typeof img.dispose === "function") img.dispose();
   }
-  const sb = res.sourceBounds || bounds;      // Photoshop may trim the request to where the layer really has pixels
-  return { data: data, w: w, h: h, left: sb.left, top: sb.top, profile: profile };
 }
 
 // Current selection as 0..255 mask aligned to region R.
 async function readSelection(doc, R) {
   const res = await imaging.getSelection({ documentID: doc.id, sourceBounds: rectOf(R) });
-  const img = res.imageData, w = img.width, h = img.height, c = img.components || 1;
-  const d = await img.getData({ chunky: true });
-  img.dispose();
-  const sb = res.sourceBounds || rectOf(R), ox = sb.left - R.left, oy = sb.top - R.top;
-  const is16 = (d instanceof Uint16Array), out = new Uint8Array(R.w * R.h);
-  for (let y = 0; y < h; y++) {
-    const Y = y + oy; if (Y < 0 || Y >= R.h) continue;
-    for (let x = 0; x < w; x++) {
-      const X = x + ox; if (X < 0 || X >= R.w) continue;
-      let v = d[(y * w + x) * c];
-      if (is16) v = Math.min(255, Math.round(v * 255 / 32768));
-      out[Y * R.w + X] = v;
+  const img = res.imageData;
+  try {
+    const w = img.width, h = img.height, c = img.components || 1;
+    const d = await img.getData({ chunky: true });
+    const sb = res.sourceBounds || rectOf(R), ox = sb.left - R.left, oy = sb.top - R.top;
+    const is16 = (d instanceof Uint16Array), out = new Uint8Array(R.w * R.h);
+    for (let y = 0; y < h; y++) {
+      const Y = y + oy; if (Y < 0 || Y >= R.h) continue;
+      for (let x = 0; x < w; x++) {
+        const X = x + ox; if (X < 0 || X >= R.w) continue;
+        let v = d[(y * w + x) * c];
+        if (is16) v = Math.min(255, Math.round(v * 255 / 32768));
+        out[Y * R.w + X] = v;
+      }
     }
+    return out;
+  } finally {
+    if (img && typeof img.dispose === "function") img.dispose();
   }
-  return out;
 }
 
 // Anything painted on the protect layer (alpha channel) is "keep untouched".
@@ -157,21 +168,25 @@ async function readProtect(doc, R) {
   if (!layer) return null;
   try {
     const res = await imaging.getPixels({ documentID: doc.id, layerID: layer.id, sourceBounds: rectOf(R), colorSpace: "RGB", componentSize: 8 });
-    const img = res.imageData, w = img.width, h = img.height, c = img.components;
-    const d = await img.getData({ chunky: true });
-    img.dispose();
-    if (c < 4) return null;
-    const sb = res.sourceBounds || rectOf(R), ox = sb.left - R.left, oy = sb.top - R.top;
-    const out = new Uint8Array(R.w * R.h);
-    let count = 0;
-    for (let y = 0; y < h; y++) {
-      const Y = y + oy; if (Y < 0 || Y >= R.h) continue;
-      for (let x = 0; x < w; x++) {
-        const X = x + ox; if (X < 0 || X >= R.w) continue;
-        if (d[(y * w + x) * 4 + 3] >= 24) { out[Y * R.w + X] = 255; count++; }
+    const img = res.imageData;
+    try {
+      const w = img.width, h = img.height, c = img.components;
+      const d = await img.getData({ chunky: true });
+      if (c < 4) return null;
+      const sb = res.sourceBounds || rectOf(R), ox = sb.left - R.left, oy = sb.top - R.top;
+      const out = new Uint8Array(R.w * R.h);
+      let count = 0;
+      for (let y = 0; y < h; y++) {
+        const Y = y + oy; if (Y < 0 || Y >= R.h) continue;
+        for (let x = 0; x < w; x++) {
+          const X = x + ox; if (X < 0 || X >= R.w) continue;
+          if (d[(y * w + x) * 4 + 3] >= 24) { out[Y * R.w + X] = 255; count++; }
+        }
       }
+      return count ? out : null;
+    } finally {
+      if (img && typeof img.dispose === "function") img.dispose();
     }
-    return count ? out : null;
   } catch (e) { return null; }       // empty layer / nothing painted yet
 }
 
@@ -190,13 +205,27 @@ async function writeRGBA(doc, layer, patch, R, profile, label) {
     const opts = { width: w, height: r1 - r0, components: 4, chunky: true, colorSpace: "RGB" };
     if (profile) opts.colorProfile = profile;
     const img = await imaging.createImageDataFromBuffer(slice, opts);
-    await imaging.putPixels({
-      documentID: doc.id, layerID: layer.id, imageData: img, replace: first,
-      targetBounds: { left: R.left + patch.x, top: R.top + patch.y + r0 }, commandName: label
-    });
-    first = false;
-    img.dispose();
+    try {
+      await imaging.putPixels({
+        documentID: doc.id, layerID: layer.id, imageData: img, replace: first,
+        targetBounds: { left: R.left + patch.x, top: R.top + patch.y + r0 }, commandName: label
+      });
+      first = false;
+    } finally {
+      if (img && typeof img.dispose === "function") img.dispose();
+    }
     await tick();
+  }
+}
+
+async function createPatchLayer(doc, name, patch, R, profile, label) {
+  const layer = await doc.createLayer({ name: name });
+  try {
+    await writeRGBA(doc, layer, patch, R, profile, label);
+    return layer;
+  } catch (e) {
+    try { await layer.delete(); } catch (cleanupError) { console.log(cleanupError); }
+    throw e;
   }
 }
 
@@ -242,7 +271,7 @@ async function run(mode) {
 
     // 2. read it (helper layers are hidden while the merged image is read)
     const hidden = [];
-    if (!target) allLayers(doc, isOverlay).forEach(function (l) { if (l.visible) { l.visible = false; hidden.push(l); } });
+    if (!target) allLayers(doc, isGenerated).forEach(function (l) { if (l.visible) { l.visible = false; hidden.push(l); } });
     let src;
     try { src = await readRGB(doc, target, region); }
     finally { hidden.forEach(function (l) { l.visible = true; }); }
@@ -261,8 +290,7 @@ async function run(mode) {
     // 4a. preview: pink overlay on a temporary layer
     if (mode === "preview") {
       const pv = Core.preview(det, {});
-      const layer = await doc.createLayer({ name: PREVIEW });
-      await writeRGBA(doc, layer, pv, R, src.profile, "Blemish preview");
+      const layer = await createPatchLayer(doc, PREVIEW, pv, R, src.profile, "Blemish preview");
       if (target) { try { doc.activeLayers = [target]; } catch (e) { /* keep going */ } }
       status("Found " + det.spots.length + " spot" + (det.spots.length === 1 ? "" : "s") + " (pink). Only these will be removed. Mark any moles you want to keep, adjust Sensitivity, preview again, then press Remove blemishes.");
       return;
@@ -276,8 +304,7 @@ async function run(mode) {
     });
     if (!res.count) { status("Found " + det.spots.length + " spot(s), but none had clean enough skin around them to fix safely (near hair, eyes or the edge of the face).", false); return; }
     report(0.93, "Writing result");
-    const layer = await doc.createLayer({ name: uniqueName(doc, RESULT) });
-    await writeRGBA(doc, layer, res, R, src.profile, "Remove blemishes");
+    const layer = await createPatchLayer(doc, uniqueName(doc, RESULT), res, R, src.profile, "Remove blemishes");
     status("Removed " + res.count + " blemish" + (res.count === 1 ? "" : "es") + " on the new layer \"" + layer.name + "\"" +
            (res.skipped ? " (" + res.skipped + " skipped: not enough clean skin around them)" : "") +
            ". Lower its opacity, or erase parts of it, to dial the effect down.");
