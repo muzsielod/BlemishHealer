@@ -7,7 +7,7 @@ const zlib = require("zlib");
 const root = path.resolve(__dirname, "..");
 const outputDir = path.join(root, "dist");
 const outputFile = path.join(outputDir, "BlemishHealer.ccx");
-const runtimeFiles = [\n  "manifest.json", "index.html", "index.js", "core.js",\n  "icons/plugin-dark.svg", "icons/plugin-light.svg",\n  "icons/panel-dark.svg", "icons/panel-light.svg"\n];
+const runtimeFiles = ["manifest.json", "index.html", "index.js", "core.js", "icons/plugin-dark.svg", "icons/plugin-light.svg", "icons/panel-dark.svg", "icons/panel-light.svg"];
 
 function crc32(buffer) {
   let crc = 0xffffffff;
