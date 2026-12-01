@@ -161,14 +161,19 @@ assert(
 const previewDet = {
   f: 1, W: 11, H: 11, w: 11, h: 11, grow: 2,
   spots: [{ x0: 5, y0: 5, x1: 5, y1: 5, start: 0, end: 1 }],
-  queue: Int32Array.from([5 * 11 + 5])
+  queue: Int32Array.from([5 * 11 + 5]),
+  areaMask: new Uint8Array(11 * 11)
 };
+previewDet.areaMask[5 * 11 + 5] = 255;
 const preview = Core.preview(previewDet, {});
 assert.strictEqual(preview.count, 1);
 assert(preview.rgba instanceof Uint8Array);
 let previewAlpha = 0;
 for (let i = 3; i < preview.rgba.length; i += 4) previewAlpha = Math.max(previewAlpha, preview.rgba[i]);
 assert(previewAlpha > 0, "preview should paint a visible overlay");
+let previewVisiblePixels = 0;
+for (let i = 3; i < preview.rgba.length; i += 4) if (preview.rgba[i]) previewVisiblePixels++;
+assert.strictEqual(previewVisiblePixels, 1, "preview must be clipped to the selected semantic area pixel");
 
 (async function testGradientAwareDonorSelection() {
   const W = 128, H = 128, cx = 64, cy = 64;
@@ -201,8 +206,11 @@ assert(previewAlpha > 0, "preview should paint a visible overlay");
   rgb[spotIndex * 3 + 2] = 75;
   const spotMap = new Int32Array(W * H);
   spotMap[spotIndex] = 1;
+  const outputArea = new Uint8Array(W * H);
+  outputArea.fill(255);
+  outputArea[cy * W + cx + 1] = 0;
   const det = {
-    f: 1, W, H, w: W, h: H, n: W * H, grow: 2,
+    f: 1, W, H, w: W, h: H, n: W * H, grow: 2, areaMask: outputArea,
     spots: [{ x0: cx, y0: cy, x1: cx, y1: cy, start: 0, end: 1 }],
     queue: Int32Array.from([spotIndex]), spotMap, skin,
     protD: new Uint8Array(W * H), hairD: new Uint8Array(W * H),
@@ -214,6 +222,10 @@ assert(previewAlpha > 0, "preview should paint a visible overlay");
   });
   assert.strictEqual(healed.count, 1, "the synthetic blemish should be healed");
   assert.strictEqual(donors.length, 1, "the donor search should report one selected patch");
+  const forbiddenOffset = ((cy - healed.y) * healed.w + (cx + 1 - healed.x)) * 4 + 3;
+  const targetOffset = ((cy - healed.y) * healed.w + (cx - healed.x)) * 4 + 3;
+  assert.strictEqual(healed.rgba[forbiddenOffset], 0, "healing output must not paint outside the semantic area mask");
+  assert(healed.rgba[targetOffset] > 0, "healing should still paint inside the semantic area mask");
   assert.deepStrictEqual(
     [donors[0].dx, donors[0].dy],
     [19, 0],
