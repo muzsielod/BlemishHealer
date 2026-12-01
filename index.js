@@ -18,7 +18,20 @@ function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
 
 function status(msg, isErr) { const el = $("status"); el.textContent = msg; el.className = isErr ? "err" : ""; }
 
+let activeTabId = "tab-detection";
+
+function storeTabState() {
+  const scroller = $("panel-scroll");
+  try {
+    localStorage.setItem("bh.panelTab", activeTabId);
+    if (scroller) localStorage.setItem("bh.panelScroll." + activeTabId, String(scroller.scrollTop));
+  } catch (e) { /* storage may be unavailable in some UXP contexts */ }
+}
+
 function activateTab(selectedTab) {
+  if (!selectedTab) return;
+  storeTabState();
+  activeTabId = selectedTab.id;
   const tabs = document.querySelectorAll('[role="tab"]');
   Array.prototype.forEach.call(tabs, function (tab) {
     const active = tab === selectedTab;
@@ -33,11 +46,21 @@ function activateTab(selectedTab) {
   });
 
   const scroller = $("panel-scroll");
-  if (scroller) scroller.scrollTop = 0;
+  if (scroller) {
+    let saved = 0;
+    try { saved = Number(localStorage.getItem("bh.panelScroll." + activeTabId)) || 0; } catch (e) { /* ignore */ }
+    scroller.scrollTop = saved;
+  }
+  storeTabState();
 }
 
 function initTabs() {
   const tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  const scroller = $("panel-scroll");
+  let savedTab = null;
+  try { savedTab = localStorage.getItem("bh.panelTab"); } catch (e) { /* ignore */ }
+  const initial = tabs.find(function (tab) { return tab.id === savedTab; }) || tabs[0];
+  if (scroller) scroller.addEventListener("scroll", storeTabState);
   tabs.forEach(function (tab, index) {
     tab.addEventListener("click", function () { activateTab(tab); });
     tab.addEventListener("keydown", function (event) {
@@ -52,6 +75,7 @@ function initTabs() {
       activateTab(tabs[next]);
     });
   });
+  activateTab(initial);
 }
 
 function busy(on) {
