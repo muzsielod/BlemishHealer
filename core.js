@@ -681,7 +681,8 @@ async function heal(rgb, W, H, det, o, hooks) {
       let im = 0, iv = 0;
       for (let k = 0; k < ni; k++) {
         const x = ix[k] + dx, y = iy[k] + dy;
-        if (x < 0 || y < 0 || x >= W || y >= H || !donorOK[widx(x, y)]) return -1;
+        if (x < 0 || y < 0 || x >= W || y >= H ||
+            (det.areaMask && !det.areaMask[y * W + x]) || !donorOK[widx(x, y)]) return -1;
         const q = (y * W + x) * 3;
         im += 0.299 * rgb[q] + 0.587 * rgb[q + 1] + 0.114 * rgb[q + 2];
       }
