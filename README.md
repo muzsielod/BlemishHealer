@@ -92,3 +92,13 @@ The asset setup script downloads the pinned MediaPipe package and the official s
 - Freckles may be preserved at default sensitivity; faint spots may require a higher setting.
 - Large shadows, scars, rosacea and broad tonal variation are outside the tool's scope.
 - Automated tests cover synthetic inputs and package structure. Actual segmentation performance and CCX installation must still be checked in Photoshop/Creative Cloud on the target machine before production use.
+
+## Disclaimer
+
+**Development status and validation.** Blemish Healer is under development. The detection heuristics, face/skin segmentation, donor-patch selection, and Photoshop UXP integration are not comprehensively validated across all portraits, skin tones, image conditions, Photoshop versions, or computers. Synthetic tests and successful packaging do not establish reliable results in a user's production Photoshop environment.
+
+**Image safety.** Segmentation and blemish detection can miss real features or misclassify freckles, moles, birthmarks, shadows, hair, clothing, or other image regions. Always inspect the preview, protection masks, and final layer at full resolution. Work on copies and preserve the original image. Do not use the output as medical, forensic, identity, or other consequential evidence.
+
+**No warranty or liability.** This software is provided “AS IS”, without warranties or guarantees of any kind. To the fullest extent permitted by applicable law, the author and contributors disclaim responsibility and liability for loss or damage arising from its installation, use, misuse, failure, or inability to operate, including damage to computers, Photoshop installations, documents, photographs, data, or other products. Nothing in this notice excludes liability that cannot lawfully be excluded.
+
+**Reuse and licensing.** Reuse, modification, and redistribution of the project's original code must comply with the repository's `LICENSE`. Bundled MediaPipe SDK and model assets remain under Apache License 2.0 as described in `vendor/mediapipe/ATTRIBUTION.md`; other third-party material remains subject to its own notices and terms. Do not assume that the project's license replaces or overrides third-party licenses.
