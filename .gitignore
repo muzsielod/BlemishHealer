@@ -1,0 +1,8 @@
+# Generated offline MediaPipe runtime/model assets (prepared by scripts/fetch_face_assets.js)
+vendor/mediapipe/vision_bundle.js
+vendor/mediapipe/LICENSE-2.0.txt
+vendor/mediapipe/selfie_multiclass_256x256.tflite
+vendor/mediapipe/wasm/
+
+# Generated distributable
+dist/
