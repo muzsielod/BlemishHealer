@@ -16,6 +16,43 @@ function solidRgb(width, height, rgb) {
 assert.strictEqual(Core.thresholdFor(0), 12);
 assert(Math.abs(Core.thresholdFor(100) - 2.2) < 1e-9);
 assert(Core.thresholdFor(80) < Core.thresholdFor(20));
+
+// Semantic masks preserve face skin separately from body skin and exclude hair/clothing/accessories.
+const categoryLabels = Uint8Array.from([
+  0, 1, 2, 3,
+  5, 4, 3, 2
+]);
+const faceMask = Core.semanticAreaMask(categoryLabels, 4, 2, 8, 4, "face");
+const faceSkinMask = Core.semanticAreaMask(categoryLabels, 4, 2, 8, 4, "face-skin");
+assert.strictEqual(faceMask.facePixels, 8, "all face-skin pixels should be counted");
+assert.strictEqual(faceMask.skinPixels, 16, "face and body skin pixels should be counted");
+assert.strictEqual(faceMask.mask.reduce((n, v) => n + (v ? 1 : 0), 0), 8, "Face only should include only class 3");
+assert.strictEqual(faceSkinMask.mask.reduce((n, v) => n + (v ? 1 : 0), 0), 16, "Face + skin should include classes 2 and 3");
+assert.throws(() => Core.semanticAreaMask(categoryLabels, 4, 2, 8, 4, "whole"), /Unknown semantic/);
+const noFace = Core.semanticAreaMask(new Uint8Array(4 * 2), 4, 2, 8, 4, "face");
+assert.strictEqual(noFace.facePixels, 0, "no-face input must remain an empty mask");
+
+// Detection must not find blemishes outside the supplied semantic region.
+const areaW = 96, areaH = 80;
+const areaRgb = solidRgb(areaW, areaH, [190, 140, 120]);
+for (const cx of [24, 72]) {
+  for (let y = 0; y < areaH; y++) {
+    for (let x = 0; x < areaW; x++) {
+      const dx = x - cx, dy = y - 40;
+      if (dx * dx + dy * dy <= 10) {
+        const q = (y * areaW + x) * 3;
+        areaRgb[q] = 205; areaRgb[q + 1] = 112; areaRgb[q + 2] = 104;
+      }
+    }
+  }
+}
+const leftOnly = new Uint8Array(areaW * areaH);
+for (let y = 0; y < areaH; y++) for (let x = 0; x < 48; x++) leftOnly[y * areaW + x] = 255;
+const areaDetection = Core.detect(areaRgb, areaW, areaH, {
+  sens: 65, maxSize: 24, autoSkin: false, areaMask: leftOnly
+});
+assert(areaDetection.spots.length > 0, "a blemish inside the selected area should remain detectable");
+assert(areaDetection.spots.every((spot) => spot.x1 < 48), "blemishes outside the selected area must be excluded");
 assert.strictEqual(Core.chooseScale(100, 100, 24), 1);
 assert.throws(() => Core.chooseScale(0, 100, 24), /positive/);
 assert.throws(() => Core.detect(new Uint8Array(3), 2, 2, { maxSize: 12 }), /exactly width/);
