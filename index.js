@@ -212,7 +212,7 @@ async function createSemanticAreaMask(src, mode) {
   const modelFile = await pluginFolder.getEntry("vendor/mediapipe/selfie_multiclass_256x256.tflite");
   const modelBuffer = await modelFile.read({ format: uxp.storage.formats.binary });
   const wasmUrl = localFS.getFsUrl(wasmFolder);
-  const { FilesetResolver, ImageSegmenter } = require("./vendor/mediapipe/vision_bundle.cjs");
+  const { FilesetResolver, ImageSegmenter } = require("./vendor/mediapipe/vision_bundle.js");
 
   const scale = Math.min(1, 512 / Math.max(src.w, src.h));
   const inputW = Math.max(1, Math.round(src.w * scale));
