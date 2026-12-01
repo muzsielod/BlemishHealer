@@ -191,6 +191,30 @@ function chooseScale(W, H, maxSize) {
 
 function defaultGrow(f, maxSize) { return Math.max(f + 1, Math.round(0.05 * maxSize)); }
 
+// Convert MediaPipe SelfieMulticlass category labels to a full-resolution retouch mask.
+// Model labels: 2 = body skin, 3 = face skin. Hair, clothing and accessories are excluded.
+function semanticAreaMask(labels, maskW, maskH, W, H, mode) {
+  if (!Number.isInteger(maskW) || maskW < 1 || !Number.isInteger(maskH) || maskH < 1 ||
+      !Number.isInteger(W) || W < 1 || !Number.isInteger(H) || H < 1 ||
+      !labels || labels.length !== maskW * maskH) {
+    throw new RangeError("Segmentation labels must match positive mask and image dimensions.");
+  }
+  if (mode !== "face" && mode !== "face-skin") throw new RangeError("Unknown semantic detection area.");
+  const mask = new Uint8Array(W * H);
+  let facePixels = 0, skinPixels = 0;
+  for (let y = 0; y < H; y++) {
+    const my = Math.min(maskH - 1, Math.floor((y + 0.5) * maskH / H));
+    for (let x = 0; x < W; x++) {
+      const mx = Math.min(maskW - 1, Math.floor((x + 0.5) * maskW / W));
+      const label = labels[my * maskW + mx];
+      if (label === 3) facePixels++;
+      if (label === 2 || label === 3) skinPixels++;
+      if (label === 3 || (mode === "face-skin" && label === 2)) mask[y * W + x] = 255;
+    }
+  }
+  return { mask: mask, facePixels: facePixels, skinPixels: skinPixels };
+}
+
 // Robust noise estimate (median absolute deviation) of the valid pixels.
 function mad(vals, valid, n) {
   const bins = 800, scale = 20, hist = new Uint32Array(bins + 1);
@@ -758,4 +782,4 @@ async function heal(rgb, W, H, det, o, hooks) {
   return result;
 }
 
-module.exports = { detect: detect, heal: heal, preview: preview, thresholdFor: thresholdFor, chooseScale: chooseScale, defaultGrow: defaultGrow };
+module.exports = { detect: detect, heal: heal, preview: preview, thresholdFor: thresholdFor, chooseScale: chooseScale, defaultGrow: defaultGrow, semanticAreaMask: semanticAreaMask };
