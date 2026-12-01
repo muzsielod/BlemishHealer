@@ -41,6 +41,18 @@ function sha256(file) {
 }
 
 function main() {
+  const cachedFiles = [
+    path.join(vendor, "vision_bundle.cjs"),
+    path.join(wasmOut, "vision_wasm_internal.js"),
+    path.join(wasmOut, "vision_wasm_internal.wasm"),
+    path.join(wasmOut, "vision_wasm_nosimd_internal.js"),
+    path.join(wasmOut, "vision_wasm_nosimd_internal.wasm"),
+    path.join(vendor, "LICENSE-2.0.txt")
+  ];
+  const cachedModel = path.join(vendor, "selfie_multiclass_256x256.tflite");
+  if (cachedFiles.every((file) => fs.existsSync(file)) &&
+      fs.existsSync(cachedModel) && sha256(cachedModel) === MODEL_SHA256) return;
+
   fs.mkdirSync(wasmOut, { recursive: true });
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "blemish-healer-mediapipe-"));
   const npm = process.platform === "win32" ? "npm.cmd" : "npm";
