@@ -31,6 +31,9 @@ assert.strictEqual(faceSkinMask.mask.reduce((n, v) => n + (v ? 1 : 0), 0), 16, "
 assert.throws(() => Core.semanticAreaMask(categoryLabels, 4, 2, 8, 4, "whole"), /Unknown semantic/);
 const noFace = Core.semanticAreaMask(new Uint8Array(4 * 2), 4, 2, 8, 4, "face");
 assert.strictEqual(noFace.facePixels, 0, "no-face input must remain an empty mask");
+const bodyOnly = Core.semanticAreaMask(new Uint8Array(8).fill(2), 4, 2, 8, 4, "face-skin");
+assert.strictEqual(bodyOnly.facePixels, 0, "body-only photos may have no face class");
+assert.strictEqual(bodyOnly.skinPixels, 32, "face + skin mode should still select visible body skin without a face");
 
 // Detection must not find blemishes outside the supplied semantic region.
 const areaW = 96, areaH = 80;
