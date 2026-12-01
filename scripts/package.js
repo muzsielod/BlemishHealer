@@ -3,11 +3,20 @@
 const fs = require("fs");
 const path = require("path");
 const zlib = require("zlib");
+const { spawnSync } = require("child_process");
 
 const root = path.resolve(__dirname, "..");
 const outputDir = path.join(root, "dist");
 const outputFile = path.join(outputDir, "BlemishHealer.ccx");
-const runtimeFiles = ["manifest.json", "index.html", "index.js", "core.js", "icons/plugin-dark.svg", "icons/plugin-light.svg", "icons/panel-dark.svg", "icons/panel-light.svg"];
+const runtimeFiles = [
+  "manifest.json", "index.html", "index.js", "core.js",
+  "icons/plugin-dark.svg", "icons/plugin-light.svg", "icons/panel-dark.svg", "icons/panel-light.svg",
+  "vendor/mediapipe/ATTRIBUTION.md", "vendor/mediapipe/LICENSE-2.0.txt",
+  "vendor/mediapipe/vision_bundle.cjs",
+  "vendor/mediapipe/wasm/vision_wasm_internal.js", "vendor/mediapipe/wasm/vision_wasm_internal.wasm",
+  "vendor/mediapipe/wasm/vision_wasm_nosimd_internal.js", "vendor/mediapipe/wasm/vision_wasm_nosimd_internal.wasm",
+  "vendor/mediapipe/selfie_multiclass_256x256.tflite"
+];
 
 function crc32(buffer) {
   let crc = 0xffffffff;
@@ -91,6 +100,11 @@ function buildZip(entries) {
 }
 
 function main() {
+  const setup = spawnSync(process.execPath, [path.join(root, "scripts", "fetch_face_assets.js")], {
+    cwd: root, encoding: "utf8", stdio: "inherit"
+  });
+  if (setup.status !== 0) throw new Error("Could not prepare the offline face/skin segmentation assets.");
+
   const entries = runtimeFiles.map((name) => {
     const file = path.join(root, name);
     if (!fs.existsSync(file)) throw new Error("Missing runtime file: " + name);
