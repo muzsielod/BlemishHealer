@@ -14,6 +14,10 @@ assert(html.includes("Preserve soft natural shadows"), "panel should explain the
 assert(/<sp-checkbox id="shadows" checked>/.test(html), "soft shadow preservation should be on by default");
 assert(html.includes("Preview before applying"), "panel should make preview-first workflow clear");
 assert(html.includes("Retouch strength"), "panel should group strength with the final retouch step");
+assert(/<select id="area">/.test(html), "panel should expose a detection-area selector");
+assert(/<option value="face">Face only<\/option>/.test(html), "face-only mode should be available");
+assert(/<option value="face-skin">Face \+ visible skin<\/option>/.test(html), "face plus visible skin mode should be available");
+assert(/<option value="whole" selected>Entire image<\/option>/.test(html), "entire-image mode should remain the compatibility default");
 
 const tabs = Array.from(html.matchAll(/<button[^>]*id="(tab-[^"]+)"[^>]*role="tab"/g)).map((m) => m[1]);
 assert.deepStrictEqual(tabs, ["tab-detection", "tab-protection", "tab-retouch"], "the panel should have three focused tabs");
@@ -44,6 +48,15 @@ assert(js.includes('"ArrowRight"') && js.includes('"ArrowLeft"'), "tabs should s
 assert(js.includes('avoidShadows: !!$("shadows").checked'), "the shadow preference must reach detection");
 assert(js.includes('localStorage.getItem("bh.avoidShadows")'), "the shadow preference should be restored");
 assert(js.includes('localStorage.setItem("bh.avoidShadows"'), "the shadow preference should be saved");
-assert(js.includes('["merged", "skin", "shadows"]'), "all detection toggles should persist on change");
+assert(js.includes('localStorage.getItem("bh.area")'), "the selected detection area should be restored");
+assert(js.includes('localStorage.setItem("bh.area"'), "the selected detection area should be saved");
+assert(js.includes('["merged", "skin", "shadows", "area"]'), "all detection controls should persist on change");
+assert(js.includes("function createSemanticAreaMask(src, mode)"), "face/skin modes should build a semantic mask");
+assert(js.includes("FilesetResolver.forVisionTasks(wasmUrl)"), "the segmenter must load its bundled local WASM runtime");
+assert(js.includes("ImageSegmenter.createFromOptions"), "face/skin modes should use the bundled segmentation model");
+assert(js.includes("Core.semanticAreaMask("), "segmentation labels should map to the tested semantic region mask");
+assert(js.includes("areaMask: areaInfo ? areaInfo.mask : null"), "the semantic mask must constrain core detection");
+assert(js.includes("autoSkin: p.area === \"whole\" ? p.autoSkin : false"), "semantic skin labels should not be re-gated by the old skin-colour heuristic");
+assert(!/https?:\/\//.test(js), "runtime segmentation must not depend on network URLs");
 
 console.log("Blemish Healer UI tests passed.");
