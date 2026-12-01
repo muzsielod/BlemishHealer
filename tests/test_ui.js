@@ -34,6 +34,12 @@ assert.strictEqual(buttons[buttons.length - 1], "btn-apply", "Remove blemishes m
 assert.strictEqual(buttons.filter((id) => id === "btn-apply").length, 1, "there should be one apply action");
 
 assert(js.includes("function activateTab(selectedTab)"), "the tab selection handler should be present");
+assert(js.includes('localStorage.getItem("bh.panelTab")'), "the last active tab should be restored");
+assert(js.includes('localStorage.setItem("bh.panelTab"'), "the active tab should be persisted");
+assert(js.includes('localStorage.getItem("bh.panelScroll." + activeTabId)'), "each tab should restore its own scroll position");
+assert(js.includes('localStorage.setItem("bh.panelScroll." + activeTabId'), "each tab should persist its own scroll position");
+assert(js.includes('scroller.addEventListener("scroll", storeTabState)'), "scroll changes should be persisted");
+assert(!/if \(scroller\) scroller\.scrollTop = 0;/.test(js), "switching tabs should not always reset the scroll position");
 assert(js.includes('"ArrowRight"') && js.includes('"ArrowLeft"'), "tabs should support left/right keyboard navigation");
 assert(js.includes('avoidShadows: !!$("shadows").checked'), "the shadow preference must reach detection");
 assert(js.includes('localStorage.getItem("bh.avoidShadows")'), "the shadow preference should be restored");

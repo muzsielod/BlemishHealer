@@ -41,7 +41,7 @@ for (const name of ["manifest.json", "index.html", "index.js", "core.js", "icons
 const manifest = JSON.parse(files.get("manifest.json").toString("utf8"));
 assert.strictEqual(manifest.host.app, "PS");
 assert.strictEqual(manifest.main, "index.html");
-assert.strictEqual(manifest.version, "1.4.0");
+assert.strictEqual(manifest.version, "1.5.0");
 assert(Array.isArray(manifest.icons) && manifest.icons.length >= 2, "manifest must declare plugin-list icons");
 assert(Array.isArray(manifest.entrypoints[0].icons) && manifest.entrypoints[0].icons.length >= 2, "panel entrypoint must declare toolbar icons");
 for (const icon of manifest.icons.concat(manifest.entrypoints[0].icons)) {

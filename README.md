@@ -1,4 +1,4 @@
-# Blemish Healer 1.4.0 for Photoshop
+# Blemish Healer 1.5.0 for Photoshop
 
 A non-AI, classical image-processing retouching panel for Photoshop. It detects small red or dark blemishes, previews the proposed areas, and writes the correction to a separate layer so the original photo stays untouched.
 
@@ -31,7 +31,7 @@ The panel is split into three tabs: **Detect**, **Protect**, and **Retouch**. Th
 5. In **Retouch**, adjust **Retouch strength**, then click the always-visible **Remove blemishes** button in the footer.
 6. The correction is written to a new **Blemish removal** layer. Reduce its opacity or erase parts of it to fine-tune the result.
 
-The panel text follows Photoshop's selected UI theme, so it remains light on dark themes and dark on light themes for contrast. Tabs can be changed with the mouse or the left/right arrow keys when a tab has keyboard focus.
+The panel text follows Photoshop's selected UI theme, so it remains light on dark themes and dark on light themes for contrast. Tabs can be changed with the mouse or the left/right arrow keys when a tab has keyboard focus. The plugin remembers the last active tab and each tab's scroll position between panel sessions.
 
 ### Keep moles and birthmarks
 
@@ -70,7 +70,7 @@ node tests/test_package.js
 node scripts/package.js
 ```
 
-The package script writes `dist/BlemishHealer.ccx`. It includes only the four runtime files needed by Photoshop. The GitHub Actions workflow runs the regression tests on Windows and Ubuntu and uploads a fresh CCX build as an artifact.
+The package script writes `dist/BlemishHealer.ccx`. It includes the panel runtime files and all four theme-aware icon assets declared by the manifest. The GitHub Actions workflow runs the regression tests on Windows and Ubuntu and uploads a fresh CCX build as an artifact.
 
 ## Limits
 
