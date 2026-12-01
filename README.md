@@ -102,3 +102,7 @@ The asset setup script downloads the pinned MediaPipe package and the official s
 **No warranty or liability.** This software is provided “AS IS”, without warranties or guarantees of any kind. To the fullest extent permitted by applicable law, the author and contributors disclaim responsibility and liability for loss or damage arising from its installation, use, misuse, failure, or inability to operate, including damage to computers, Photoshop installations, documents, photographs, data, or other products. Nothing in this notice excludes liability that cannot lawfully be excluded.
 
 **Reuse and licensing.** Reuse, modification, and redistribution of the project's original code must comply with the repository's `LICENSE`. Bundled MediaPipe SDK and model assets remain under Apache License 2.0 as described in `vendor/mediapipe/ATTRIBUTION.md`; other third-party material remains subject to its own notices and terms. Do not assume that the project's license replaces or overrides third-party licenses.
+
+## License
+
+Original Blemish Healer source code and project-authored build/documentation files are licensed under **GNU GPL-2.0-or-later**; see `LICENSE`. The bundled MediaPipe Tasks Vision SDK and Selfie Multiclass model remain under **Apache License 2.0**, as documented in `vendor/mediapipe/ATTRIBUTION.md`. Other third-party assets and dependencies retain their own licenses and notices.
