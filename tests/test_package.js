@@ -83,5 +83,10 @@ assert.strictEqual(
 );
 assert(files.get("vendor/mediapipe/LICENSE-2.0.txt").toString("utf8").includes("Apache License"));
 assert(files.get("vendor/mediapipe/ATTRIBUTION.md").toString("utf8").includes("@mediapipe/tasks-vision"));
+assert(files.get("vendor/mediapipe/vision_bundle.js").length > 100000, "MediaPipe JS runtime should be bundled");
+assert(files.get("vendor/mediapipe/wasm/vision_wasm_internal.wasm").length > 1000000, "SIMD WASM runtime should be bundled");
+assert(files.get("vendor/mediapipe/wasm/vision_wasm_nosimd_internal.wasm").length > 1000000, "non-SIMD WASM fallback should be bundled");
+assert(files.get("vendor/mediapipe/wasm/vision_wasm_internal.js").length > 10000, "SIMD WASM loader should be bundled");
+assert(files.get("vendor/mediapipe/wasm/vision_wasm_nosimd_internal.js").length > 10000, "non-SIMD WASM loader should be bundled");
 
 console.log("Blemish Healer CCX package tests passed.");
