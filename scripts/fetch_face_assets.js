@@ -42,7 +42,7 @@ function sha256(file) {
 
 function main() {
   const cachedFiles = [
-    path.join(vendor, "vision_bundle.cjs"),
+    path.join(vendor, "vision_bundle.js"),
     path.join(wasmOut, "vision_wasm_internal.js"),
     path.join(wasmOut, "vision_wasm_internal.wasm"),
     path.join(wasmOut, "vision_wasm_nosimd_internal.js"),
@@ -66,7 +66,7 @@ function main() {
 
   const packageDir = path.join(temp, "node_modules", "@mediapipe", "tasks-vision");
   const required = [
-    ["vision_bundle.cjs", path.join(vendor, "vision_bundle.cjs")],
+    ["vision_bundle.cjs", path.join(vendor, "vision_bundle.js")],
     ["wasm/vision_wasm_internal.js", path.join(wasmOut, "vision_wasm_internal.js")],
     ["wasm/vision_wasm_internal.wasm", path.join(wasmOut, "vision_wasm_internal.wasm")],
     ["wasm/vision_wasm_nosimd_internal.js", path.join(wasmOut, "vision_wasm_nosimd_internal.js")],
