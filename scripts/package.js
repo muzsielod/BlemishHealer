@@ -12,7 +12,7 @@ const runtimeFiles = [
   "manifest.json", "index.html", "index.js", "core.js",
   "icons/plugin-dark.svg", "icons/plugin-light.svg", "icons/panel-dark.svg", "icons/panel-light.svg",
   "vendor/mediapipe/ATTRIBUTION.md", "vendor/mediapipe/LICENSE-2.0.txt",
-  "vendor/mediapipe/vision_bundle.cjs",
+  "vendor/mediapipe/vision_bundle.js",
   "vendor/mediapipe/wasm/vision_wasm_internal.js", "vendor/mediapipe/wasm/vision_wasm_internal.wasm",
   "vendor/mediapipe/wasm/vision_wasm_nosimd_internal.js", "vendor/mediapipe/wasm/vision_wasm_nosimd_internal.wasm",
   "vendor/mediapipe/selfie_multiclass_256x256.tflite"
