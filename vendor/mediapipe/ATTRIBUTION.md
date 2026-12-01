@@ -13,7 +13,7 @@ Upstream references:
 - Model card: https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Multiclass%20Segmentation.pdf
 - License: https://www.apache.org/licenses/LICENSE-2.0
 
-The package build downloads these pinned assets and places them inside the CCX. The installed plugin does not download models, WASM, scripts, or images at runtime. Image processing and segmentation run locally in Photoshop. The SDK version is pinned to 0.10.35; Google's June 10, 2026 maintainer clarification stated that the then-current Web SDK did not include telemetry. Do not silently upgrade this dependency without rechecking its privacy behavior.
+The package build downloads these pinned assets and places them inside the CCX. The installed plugin does not download models, WASM, scripts, or images at runtime. Image processing and segmentation run locally in Photoshop. The SDK version is pinned to 0.10.35; Google's June 10, 2026 maintainer clarification stated that the then-current Web SDK did not include telemetry (https://github.com/google-ai-edge/mediapipe/issues/6306). Do not silently upgrade this dependency without rechecking its privacy behavior.
 
 The build script verifies the model file against SHA-256:
 `c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0`.
