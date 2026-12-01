@@ -3,7 +3,9 @@ SPDX-License-Identifier: GPL-2.0-or-later
 This project is licensed under the GNU General Public License, version 2.0 or
 (at your option) any later version.
 
-                    GNU GENERAL PUBLIC LICENSE
+Scope note: This license applies to the original Blemish Healer source code and project-authored build/documentation files, unless a file states otherwise. The bundled MediaPipe Tasks Vision SDK and Selfie Multiclass model remain under Apache License 2.0; see vendor/mediapipe/ATTRIBUTION.md. Other third-party assets and dependencies retain their own licenses and notices.
+
+GNU GENERAL PUBLIC LICENSE
                        Version 2, June 1991
 
  Copyright (C) 1989, 1991 Free Software Foundation, Inc.,
