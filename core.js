@@ -592,6 +592,7 @@ async function heal(rgb, W, H, det, o, hooks) {
   const done = new Uint8Array(spots.length);
   function widx(gx, gy) { let wx = (gx / f) | 0, wy = (gy / f) | 0; if (wx >= w) wx = w - 1; if (wy >= det.h) wy = det.h - 1; return wy * w + wx; }
   function ctxOK(gx, gy) {       // usable as "surrounding skin" for a spot
+    if (det.areaMask && !det.areaMask[gy * W + gx]) return false;
     const wi = widx(gx, gy), m = det.spotMap[wi];
     return (m === 0 || done[m - 1] === 1) && !det.protD[wi] && !det.hairD[wi] && !det.rough[wi] && det.skin[wi] === 1;
   }
@@ -612,8 +613,10 @@ async function heal(rgb, W, H, det, o, hooks) {
     for (let ly = 0; ly < bh; ly++) {
       for (let lx = 0; lx < bw; lx++) {
         const li = ly * bw + lx, dd = dist[li];
-        if (dd <= R) { inIdx.push(li); regionIdx.push(li); }
-        else if (dd <= R + bandW) {
+        if (dd <= R) {
+          const gx = bx0 + lx, gy = by0 + ly;
+          if (!det.areaMask || det.areaMask[gy * W + gx]) { inIdx.push(li); regionIdx.push(li); }
+        } else if (dd <= R + bandW) {
           bandAll++; if (dd <= R + ringW) ringAll++;
           if (ctxOK(bx0 + lx, by0 + ly)) { bandIdx.push(li); if (dd <= R + ringW) ringIdx.push(li); }
         }
@@ -672,7 +675,8 @@ async function heal(rgb, W, H, det, o, hooks) {
     function evalOffset(dx, dy) {
       for (let k = 0; k < nr; k++) {
         const x = rx[k] + dx, y = ry[k] + dy;
-        if (x < 0 || y < 0 || x >= W || y >= H || !donorOK[widx(x, y)]) return -1;
+        if (x < 0 || y < 0 || x >= W || y >= H ||
+            (det.areaMask && !det.areaMask[y * W + x]) || !donorOK[widx(x, y)]) return -1;
       }
       let im = 0, iv = 0;
       for (let k = 0; k < ni; k++) {
