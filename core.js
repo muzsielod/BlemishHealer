@@ -329,7 +329,7 @@ function detect(rgb, W, H, o) {
   }
   const hairD = dilate(hair, w, h, Math.max(1, Math.round(2 / f)));
   const wv2 = new Float32Array(n);
-  for (let i = 0; i < n; i++) wv2[i] = (excl[i] || hairD[i]) ? 0 : 1;
+  for (let i = 0; i < n; i++) wv2[i] = (excl[i] || hairD[i] || (o.areaMask && !skin[i])) ? 0 : 1;
   const smG = wblur(G, wv2, w, h, rS, 2, ws).mean, smRG = wblur(RG, wv2, w, h, rS, 2, ws).mean;
 
   // Noise is judged LOCALLY: busy areas (hair, fabric, stubble) need a much stronger contrast than smooth skin does.
@@ -339,7 +339,7 @@ function detect(rgb, W, H, o) {
     const S = new Float32Array(n), dG = new Float32Array(n), dR = new Float32Array(n), valid = new Uint8Array(n);
     const aG = new Float32Array(n), aC = new Float32Array(n);
     for (let i = 0; i < n; i++) {
-      valid[i] = (!excl[i] && !hairD[i] && skin[i] && bg1.W[i] > 0.55) ? 1 : 0;
+      valid[i] = (!excl[i] && !hairD[i] && (!o.areaMask || skin[i]) && bg1.W[i] > 0.55) ? 1 : 0;
       dG[i] = bg.G[i] - smG[i];         // darker (in green) than the surrounding skin
       dR[i] = smRG[i] - bg.RG[i];       // redder / browner than the surrounding skin
       aG[i] = Math.min(Math.abs(dG[i]), 3.75); aC[i] = Math.min(Math.abs(dR[i]), 3.0);   // clipped: outliers can't inflate it
@@ -397,7 +397,7 @@ function detect(rgb, W, H, o) {
       for (let x = Math.max(0, x0 - e2); x <= Math.min(w - 1, x1 + e2); x++) {
         if (x >= x0 - e1 && x <= x1 + e1 && y >= y0 - e1 && y <= y1 + e1) continue;
         const i = y * w + x;
-        if (excl[i] || hairD[i] || !skin[i]) continue;
+        if (excl[i] || hairD[i] || (o.areaMask && !skin[i])) continue;
         gv.push(smG[i]); cv.push(smRG[i]);
       }
     }
