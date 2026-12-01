@@ -1,4 +1,4 @@
-# Blemish Healer 1.5.0 for Photoshop
+# Blemish Healer 1.6.0 for Photoshop
 
 A non-AI, classical image-processing retouching panel for Photoshop. It detects small red or dark blemishes, previews the proposed areas, and writes the correction to a separate layer so the original photo stays untouched.
 
@@ -9,7 +9,7 @@ A non-AI, classical image-processing retouching panel for Photoshop. It detects 
 1. Open the repository's **Actions** tab and select the latest successful **Tests and CCX package** workflow run for the version you want.
 2. Download the `BlemishHealer-CCX` artifact and extract `BlemishHealer.ccx`.
 3. Close Photoshop if it is open, then double-click the `.ccx` file. Creative Cloud Desktop should ask to install the local plugin. Review the prompt and choose **Install**.
-4. Reopen Photoshop and choose **Plugins → Blemish Healer**.
+4. Reopen Photoshop and choose **Plugins → Blemish Healer**. This installs the packaged plugin for normal use; Developer Mode and the UXP Developer Tool's **Load** action are only for development.
 
 The workflow builds the installer from the exact tested source, includes the theme-aware plugin and panel icons required by Photoshop UXP, and uploads it as an artifact. For a local package, use the development fallback below and choose **Package** in Adobe UXP Developer Tool.
 
@@ -56,7 +56,7 @@ By default, the detector also preserves broad, low-chroma tonal gradients that r
 
 ## How it works
 
-The detector compares local green-channel brightness and red/green colour ratio against a nearby skin-colour background. Donor selection also compares local luminance texture in both directions, reducing mismatches where a source patch would look noticeably smoother or grainier than the surrounding skin. It uses connected candidate regions, size and shape filters, local contrast checks, skin-context checks, and protected-area masks. For each accepted spot it searches for a nearby clean skin patch, matches the boundary colour, and blends the fill with a feathered mask.
+The detector compares local green-channel brightness and red/green colour ratio against a nearby skin-colour background. Donor selection compares local luminance texture and the direction/strength of the surrounding skin's illumination gradient. This helps avoid patches that have similar grain but sit under noticeably different light falloff, especially around cheek and jaw contours. It uses connected candidate regions, size and shape filters, local contrast checks, skin-context checks, and protected-area masks. For each accepted spot it searches for a nearby clean skin patch, matches the boundary colour, and blends the fill with a feathered mask.
 
 There is no AI model, cloud processing, telemetry, or network access.
 
