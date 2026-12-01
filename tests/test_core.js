@@ -133,7 +133,56 @@ let previewAlpha = 0;
 for (let i = 3; i < preview.rgba.length; i += 4) previewAlpha = Math.max(previewAlpha, preview.rgba[i]);
 assert(previewAlpha > 0, "preview should paint a visible overlay");
 
-(async function testEmptyHeal() {
+(async function testGradientAwareDonorSelection() {
+  const W = 128, H = 128, cx = 64, cy = 64;
+  const rgb = solidRgb(W, H, [190, 140, 120]);
+  const skin = new Uint8Array(W * H);
+  function paintDisk(px, py, radius, kind) {
+    for (let y = Math.max(0, py - radius); y <= Math.min(H - 1, py + radius); y++) {
+      for (let x = Math.max(0, px - radius); x <= Math.min(W - 1, px + radius); x++) {
+        const dx = x - px, dy = y - py;
+        if (dx * dx + dy * dy > radius * radius) continue;
+        skin[y * W + x] = 1;
+        const slope = kind === "opposite" ? -1 : 1;
+        const base = kind === "offset" ? 4 : 0;
+        const q = (y * W + x) * 3;
+        const light = slope * dx * 0.7 + base;
+        rgb[q] = Math.round(190 + light);
+        rgb[q + 1] = Math.round(140 + light * 0.72);
+        rgb[q + 2] = Math.round(120 + light * 0.48);
+      }
+    }
+  }
+  // The target has a left-to-right light falloff. Two isolated donor zones are available:
+  // one with the same gradient and one with the opposite gradient.
+  paintDisk(cx, cy, 10, "target");
+  paintDisk(cx + 19, cy, 9, "target");
+  paintDisk(cx, cy + 19, 9, "opposite");
+  const spotIndex = cy * W + cx;
+  rgb[spotIndex * 3] = 220;
+  rgb[spotIndex * 3 + 1] = 70;
+  rgb[spotIndex * 3 + 2] = 75;
+  const spotMap = new Int32Array(W * H);
+  spotMap[spotIndex] = 1;
+  const det = {
+    f: 1, W, H, w: W, h: H, n: W * H, grow: 2,
+    spots: [{ x0: cx, y0: cy, x1: cx, y1: cy, start: 0, end: 1 }],
+    queue: Int32Array.from([spotIndex]), spotMap, skin,
+    protD: new Uint8Array(W * H), hairD: new Uint8Array(W * H),
+    rough: new Uint8Array(W * H)
+  };
+  const donors = [];
+  const healed = await Core.heal(rgb, W, H, det, {}, {
+    donor: (candidate) => donors.push(candidate)
+  });
+  assert.strictEqual(healed.count, 1, "the synthetic blemish should be healed");
+  assert.strictEqual(donors.length, 1, "the donor search should report one selected patch");
+  assert.deepStrictEqual(
+    [donors[0].dx, donors[0].dy],
+    [19, 0],
+    "donor selection should prefer the patch with matching local illumination gradient"
+  );
+
   const empty = await Core.heal(new Uint8Array(10 * 10 * 3), 10, 10, {
     f: 1, w: 10, h: 10, W: 10, H: 10, grow: 2, spots: []
   });
