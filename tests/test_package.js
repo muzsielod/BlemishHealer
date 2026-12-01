@@ -65,7 +65,7 @@ assert.strictEqual(manifest.host.app, "PS");
 assert.strictEqual(manifest.main, "index.html");
 assert.strictEqual(manifest.manifestVersion, 5);
 assert.strictEqual(manifest.id, "com.local.blemishhealer");
-assert.strictEqual(manifest.version, "1.7.0");
+assert.strictEqual(manifest.version, "1.7.1");
 assert(Array.isArray(manifest.icons) && manifest.icons.length >= 2, "manifest must declare plugin-list icons");
 assert(Array.isArray(manifest.entrypoints[0].icons) && manifest.entrypoints[0].icons.length >= 2, "panel entrypoint must declare toolbar icons");
 for (const icon of manifest.icons.concat(manifest.entrypoints[0].icons)) {

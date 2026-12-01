@@ -1,6 +1,6 @@
 {
   "name": "blemish-healer-uxp",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "private": true,
   "description": "Photoshop blemish retouching with offline semantic face and skin detection areas",
   "scripts": {
