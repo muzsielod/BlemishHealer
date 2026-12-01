@@ -615,6 +615,31 @@ async function heal(rgb, W, H, det, o, hooks) {
     }
     tV /= nr;
 
+    // Fit the target ring's low-frequency luminance slope in spot-relative coordinates.
+    // The donor search compares texture and colour already; this extra term makes it prefer
+    // patches with the same local light falloff direction and strength (useful on cheek/jaw curves).
+    const tcx = ((s.x0 + s.x1 + 1) * 0.5) * f;
+    const tcy = ((s.y0 + s.y1 + 1) * 0.5) * f;
+    const tx = new Float32Array(nr), ty = new Float32Array(nr);
+    let mx = 0, my = 0;
+    for (let k = 0; k < nr; k++) {
+      tx[k] = (rx[k] + 0.5 - tcx) / Dc;
+      ty[k] = (ry[k] + 0.5 - tcy) / Dc;
+      mx += tx[k]; my += ty[k];
+    }
+    mx /= nr; my /= nr;
+    let xx = 0, xy = 0, yy = 0, xl = 0, yl = 0;
+    for (let k = 0; k < nr; k++) {
+      const x = tx[k] - mx, y = ty[k] - my;
+      const lum = 0.299 * tr[k * 3] + 0.587 * tr[k * 3 + 1] + 0.114 * tr[k * 3 + 2];
+      const l = lum - tM;
+      xx += x * x; xy += x * y; yy += y * y;
+      xl += x * l; yl += y * l;
+    }
+    const gradDet = xx * yy - xy * xy;
+    const tGX = gradDet > 1e-8 ? (xl * yy - yl * xy) / gradDet : 0;
+    const tGY = gradDet > 1e-8 ? (yl * xx - xl * xy) / gradDet : 0;
+
     function evalOffset(dx, dy) {
       for (let k = 0; k < nr; k++) {
         const x = rx[k] + dx, y = ry[k] + dy;
@@ -641,7 +666,27 @@ async function heal(rgb, W, H, det, o, hooks) {
         cost += s2 / nr - (s1 / nr) * (s1 / nr);
       }
       const textureMismatch = Math.abs(iv - tV);
-      return cost + 0.75 * textureMismatch;
+
+      // Compare the donor's fitted luminance slope at the same relative sample positions.
+      // Unlike a simple variance penalty, this explicitly distinguishes light gradients by direction.
+      let dMean = 0;
+      for (let k = 0; k < nr; k++) {
+        const q = ((ry[k] + dy) * W + rx[k] + dx) * 3;
+        dMean += 0.299 * rgb[q] + 0.587 * rgb[q + 1] + 0.114 * rgb[q + 2];
+      }
+      dMean /= nr;
+      let dxLum = 0, dyLum = 0;
+      for (let k = 0; k < nr; k++) {
+        const q = ((ry[k] + dy) * W + rx[k] + dx) * 3;
+        const lum = 0.299 * rgb[q] + 0.587 * rgb[q + 1] + 0.114 * rgb[q + 2];
+        const d = lum - dMean;
+        dxLum += (tx[k] - mx) * d;
+        dyLum += (ty[k] - my) * d;
+      }
+      const dGX = gradDet > 1e-8 ? (dxLum * yy - dyLum * xy) / gradDet : 0;
+      const dGY = gradDet > 1e-8 ? (dyLum * xx - dxLum * xy) / gradDet : 0;
+      const gradientMismatch = (dGX - tGX) * (dGX - tGX) + (dGY - tGY) * (dGY - tGY);
+      return cost + 0.75 * textureMismatch + 2.5 * gradientMismatch;
     }
 
     const Rb = Math.sqrt(Dc * Dc * 2) / 2 + R + bandW + 1, L0 = 2 * Rb;
@@ -660,6 +705,7 @@ async function heal(rgb, W, H, det, o, hooks) {
       }
     }
     const ddx = best ? best[0] : 0, ddy = best ? best[1] : 0;
+    if (best && hooks.donor) hooks.donor({ spotIndex: si, dx: ddx, dy: ddy, cost: bestCost });
 
     // ---- Poisson-style fill: result = donor + smooth interpolation of (target - donor) measured on the ring
     const nL = bw * bh, dv = [new Float32Array(nL), new Float32Array(nL), new Float32Array(nL)], wg = new Float32Array(nL);
