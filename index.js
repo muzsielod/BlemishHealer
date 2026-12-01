@@ -203,17 +203,40 @@ async function readRGB(doc, layer, bounds) {
   }
 }
 
-// Build an offline semantic skin mask. The model, WASM runtime and SDK are packaged with the CCX.
-async function createSemanticAreaMask(src, mode) {
-  const uxp = require("uxp");
-  const localFS = uxp.storage.localFileSystem;
-  const pluginFolder = await localFS.getPluginFolder();
-  const wasmFolder = await pluginFolder.getEntry("vendor/mediapipe/wasm");
-  const modelFile = await pluginFolder.getEntry("vendor/mediapipe/selfie_multiclass_256x256.tflite");
-  const modelBuffer = await modelFile.read({ format: uxp.storage.formats.binary });
-  const wasmUrl = localFS.getFsUrl(wasmFolder);
-  const { FilesetResolver, ImageSegmenter } = require("./vendor/mediapipe/vision_bundle.js");
+// Keep one segmenter instance for the panel lifetime; repeated previews then reuse the loaded WASM/model.
+let semanticSegmenterPromise = null;
+async function getSemanticSegmenter() {
+  if (!semanticSegmenterPromise) {
+    semanticSegmenterPromise = (async function () {
+      const uxp = require("uxp");
+      const localFS = uxp.storage.localFileSystem;
+      const pluginFolder = await localFS.getPluginFolder();
+      const wasmFolder = await pluginFolder.getEntry("vendor/mediapipe/wasm");
+      const modelFile = await pluginFolder.getEntry("vendor/mediapipe/selfie_multiclass_256x256.tflite");
+      const modelBuffer = await modelFile.read({ format: uxp.storage.formats.binary });
+      const wasmUrl = localFS.getFsUrl(wasmFolder);
+      const { FilesetResolver, ImageSegmenter } = require("./vendor/mediapipe/vision_bundle.js");
+      const vision = await FilesetResolver.forVisionTasks(wasmUrl);
+      return ImageSegmenter.createFromOptions(vision, {
+        baseOptions: { modelAssetBuffer: new Uint8Array(modelBuffer), delegate: "CPU" },
+        runningMode: "IMAGE",
+        outputCategoryMask: true,
+        outputConfidenceMasks: false
+      });
+    })();
+  }
+  try { return await semanticSegmenterPromise; }
+  catch (error) {
+    semanticSegmenterPromise = null;
+    const message = String(error && error.message ? error.message : error);
+    if (message.indexOf("Cannot find module") >= 0 || message.indexOf("No such file") >= 0) {
+      throw new Error("Face/skin assets are missing. Run node scripts/fetch_face_assets.js before loading the plugin.");
+    }
+    throw error;
+  }
+}
 
+async function createSemanticAreaMask(src, mode) {
   const scale = Math.min(1, 512 / Math.max(src.w, src.h));
   const inputW = Math.max(1, Math.round(src.w * scale));
   const inputH = Math.max(1, Math.round(src.h * scale));
@@ -237,30 +260,16 @@ async function createSemanticAreaMask(src, mode) {
   }
   context.putImageData(image, 0, 0);
 
-  let segmenter = null;
-  let result = null;
+  const segmenter = await getSemanticSegmenter();
+  const result = segmenter.segment(canvas);
   try {
-    const vision = await FilesetResolver.forVisionTasks(wasmUrl);
-    segmenter = await ImageSegmenter.createFromOptions(vision, {
-      baseOptions: { modelAssetBuffer: new Uint8Array(modelBuffer), delegate: "CPU" },
-      runningMode: "IMAGE",
-      outputCategoryMask: true,
-      outputConfidenceMasks: false
-    });
-    result = segmenter.segment(canvas);
     if (!result || !result.categoryMask) throw new Error("The semantic segmentation model did not return a category mask.");
     const categoryMask = result.categoryMask;
-    const labels = categoryMask.getAsUint8Array();
-    return Core.semanticAreaMask(labels, categoryMask.width, categoryMask.height, src.w, src.h, mode);
-  } catch (error) {
-    const message = String(error && error.message ? error.message : error);
-    if (message.indexOf("Cannot find module") >= 0 || message.indexOf("No such file") >= 0) {
-      throw new Error("Face/skin assets are missing. Run node scripts/fetch_face_assets.js before loading the plugin.");
-    }
-    throw error;
+    return Core.semanticAreaMask(
+      categoryMask.getAsUint8Array(), categoryMask.width, categoryMask.height, src.w, src.h, mode
+    );
   } finally {
     if (result && typeof result.close === "function") result.close();
-    if (segmenter && typeof segmenter.close === "function") segmenter.close();
   }
 }
 
