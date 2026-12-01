@@ -1,4 +1,4 @@
-# Blemish Healer 1.7.0 for Photoshop
+# Blemish Healer 1.7.1 for Photoshop
 
 A Photoshop retouching panel with a classical blemish-detection and healing engine. Version 1.7 adds three **Detection area** modes: **Face only**, **Face + visible skin**, and **Entire image**. Face/skin modes use an offline semantic segmentation model bundled in the plugin; all image processing runs locally in Photoshop.
 
@@ -36,7 +36,7 @@ The panel is split into three tabs: **Detect**, **Protect**, and **Retouch**. Th
 6. In **Retouch**, adjust **Retouch strength**, then click the always-visible **Remove blemishes** button in the footer.
 7. The correction is written to a new **Blemish removal** layer. Reduce its opacity or erase parts of it to fine-tune the result.
 
-Face/skin segmentation is performed on-device using the bundled MediaPipe Selfie Multiclass model. **Face only** uses the model's face-skin class; **Face + visible skin** uses both face-skin and body-skin classes. Hair, clothing and accessories are excluded by the semantic labels. The model supports multiple people but is optimized for people/selfie imagery; small, distant, occluded or unusual subjects may be segmented imperfectly. Always inspect the preview. If Face only finds no face, or Face + visible skin finds no skin region, the plugin stops safely rather than silently switching to Entire image. Choose a wider mode if the mask is incomplete.
+Face/skin segmentation is performed on-device using the bundled MediaPipe Selfie Multiclass model. To support Photoshop UXP builds with incomplete 2D canvas APIs, the plugin converts its downscaled pixel buffer through Photoshop's Imaging API into a JPEG-backed HTML image element before passing it to MediaPipe; it does not rely on `canvas.getContext('2d')` or `createImageData`. **Face only** uses the model's face-skin class; **Face + visible skin** uses both face-skin and body-skin classes. Hair, clothing and accessories are excluded by the semantic labels. The model supports multiple people but is optimized for people/selfie imagery; small, distant, occluded or unusual subjects may be segmented imperfectly. Always inspect the preview. If Face only finds no face, or Face + visible skin finds no skin region, the plugin stops safely rather than silently switching to Entire image. Choose a wider mode if the mask is incomplete.
 
 The panel text follows Photoshop's selected UI theme, so it remains light on dark themes and dark on light themes for contrast. Tabs can be changed with the mouse or the left/right arrow keys when a tab has keyboard focus. The plugin remembers the last active tab, each tab's scroll position, and the selected detection area between panel sessions.
 
