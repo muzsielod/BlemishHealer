@@ -227,6 +227,7 @@ function quantile(vals, valid, n, q, maxV) {
  *   maxSize  largest blemish diameter to touch, in pixels of the full-resolution image
  *   selMask  optional Uint8 W*H (255 = inside the user's selection)
  *   protect  optional Uint8 W*H (non-zero = moles / birthmarks that must be left alone)
+ *   areaMask optional Uint8 W*H (non-zero = pixels permitted for detection and healing)
  */
 function detect(rgb, W, H, o) {
   o = o || {};
@@ -243,6 +244,7 @@ function detect(rgb, W, H, o) {
   if (!Number.isFinite(sensitivity)) throw new RangeError("Sensitivity must be a finite number.");
   if (o.selMask && o.selMask.length !== pixelCount) throw new RangeError("Selection mask dimensions do not match the image.");
   if (o.protect && o.protect.length !== pixelCount) throw new RangeError("Protection mask dimensions do not match the image.");
+  if (o.areaMask && o.areaMask.length !== pixelCount) throw new RangeError("Detection-area mask dimensions do not match the image.");
   if (o.grow != null && (!Number.isFinite(Number(o.grow)) || Number(o.grow) < 0)) throw new RangeError("Healing margin must be zero or greater.");
   o = Object.assign({}, o, { maxSize: maxSize, sens: clamp(sensitivity, 0, 100) });
   const f = chooseScale(W, H, maxSize);
@@ -257,7 +259,7 @@ function detect(rgb, W, H, o) {
   const area = f * f;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      let sr = 0, sg = 0, sb = 0, ss = 0, pp = 0, samples = 0;
+      let sr = 0, sg = 0, sb = 0, ss = 0, pp = 0, aa = 0, samples = 0;
       for (let dy = 0; dy < f && y * f + dy < H; dy++) {
         let p = (y * f + dy) * W + x * f;
         for (let dx = 0; dx < f && x * f + dx < W; dx++, p++) {
@@ -265,13 +267,14 @@ function detect(rgb, W, H, o) {
           sr += rgb[q]; sg += rgb[q + 1]; sb += rgb[q + 2];
           if (o.selMask) ss += o.selMask[p];
           if (o.protect && o.protect[p]) pp = 1;
+          if (!o.areaMask || o.areaMask[p]) aa++;
           samples++;
         }
       }
       const denom = samples || 1;
       const i = y * w + x, r = sr / denom, g = sg / denom, b = sb / denom;
       G[i] = g; RG[i] = 100 * Math.log((r + 8) / (g + 8));   // colour ratio R/G in %: blemishes shift it, plain shading barely does
-      skin[i] = (!o.autoSkin || isSkin(r, g, b)) ? 1 : 0;
+      skin[i] = ((!o.autoSkin || isSkin(r, g, b)) && aa / denom >= 0.5) ? 1 : 0;
       white[i] = (0.299 * r + 0.587 * g + 0.114 * b > 170 && r - b < 28) ? 1 : 0;   // teeth, eye whites, hot highlights
       if (o.selMask && ss / denom < 128) outSel[i] = 1;
       prot[i] = pp;
@@ -312,7 +315,7 @@ function detect(rgb, W, H, o) {
     const S = new Float32Array(n), dG = new Float32Array(n), dR = new Float32Array(n), valid = new Uint8Array(n);
     const aG = new Float32Array(n), aC = new Float32Array(n);
     for (let i = 0; i < n; i++) {
-      valid[i] = (!excl[i] && !hairD[i] && bg1.W[i] > 0.55) ? 1 : 0;
+      valid[i] = (!excl[i] && !hairD[i] && skin[i] && bg1.W[i] > 0.55) ? 1 : 0;
       dG[i] = bg.G[i] - smG[i];         // darker (in green) than the surrounding skin
       dR[i] = smRG[i] - bg.RG[i];       // redder / browner than the surrounding skin
       aG[i] = Math.min(Math.abs(dG[i]), 3.75); aC[i] = Math.min(Math.abs(dR[i]), 3.0);   // clipped: outliers can't inflate it
@@ -370,7 +373,7 @@ function detect(rgb, W, H, o) {
       for (let x = Math.max(0, x0 - e2); x <= Math.min(w - 1, x1 + e2); x++) {
         if (x >= x0 - e1 && x <= x1 + e1 && y >= y0 - e1 && y <= y1 + e1) continue;
         const i = y * w + x;
-        if (excl[i] || hairD[i]) continue;
+        if (excl[i] || hairD[i] || !skin[i]) continue;
         gv.push(smG[i]); cv.push(smRG[i]);
       }
     }
@@ -479,7 +482,7 @@ function detect(rgb, W, H, o) {
     for (let k = start; k < qEnd; k++) spotMap[queue[k]] = id;
   }
   return { S: o.debug ? S : null, hairD: hairD, f: f, w: w, h: h, W: W, H: H, n: n, grow: grow, spots: spots, spotMap: spotMap, queue: queue,
-           skin: skin, protD: protD, hairD: hairD, rough: rough, excl: excl, T: T, sigma: [refG, refC], dMaxW: dMaxW, stats: stats };
+           skin: skin, protD: protD, hairD: hairD, rough: rough, excl: excl, areaMask: o.areaMask || null, T: T, sigma: [refG, refC], dMaxW: dMaxW, stats: stats };
 }
 
 /* ------------------------------------------------------------------ geometry shared by heal() and preview() */
@@ -522,7 +525,9 @@ function preview(det, o) {
       for (let lx = 0; lx < g.bw; lx++) {
         const dd = d[ly * g.bw + lx];
         if (dd > grow + 1.5) continue;
-        const ox = g.bx0 + lx - fp.x, oy = g.by0 + ly - fp.y;
+        const gx = g.bx0 + lx, gy = g.by0 + ly;
+        if (det.areaMask && !det.areaMask[gy * det.W + gx]) continue;
+        const ox = gx - fp.x, oy = gy - fp.y;
         if (ox < 0 || oy < 0 || ox >= fp.w || oy >= fp.h) continue;
         const q = (oy * fp.w + ox) * 4, a = dd > grow ? 255 : 140;
         if (out[q + 3] < a) { out[q] = 255; out[q + 1] = 30; out[q + 2] = 110; out[q + 3] = a; }
@@ -730,6 +735,7 @@ async function heal(rgb, W, H, det, o, hooks) {
       let a = dd <= grow ? 1 : 1 - (dd - grow) / F;
       a = a * a * (3 - 2 * a) * strength;                              // smoothstep feather
       if (sel) a *= sel[gy * W + gx] / 255;
+      if (det.areaMask) a *= det.areaMask[gy * W + gx] / 255;
       if (a <= 0.004) continue;
       const q = (gy * W + gx) * 3, p = best ? ((gy + ddy) * W + gx + ddx) * 3 : -1;
       const nv0 = clamp(Math.round((p >= 0 ? rgb[p] : 0) + dv[0][li]), 0, 255);
