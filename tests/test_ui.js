@@ -54,6 +54,12 @@ assert(js.includes('["merged", "skin", "shadows", "area"]'), "all detection cont
 assert(js.includes("function createSemanticAreaMask(src, mode)"), "face/skin modes should build a semantic mask");
 assert(js.includes("FilesetResolver.forVisionTasks(wasmUrl)"), "the segmenter must load its bundled local WASM runtime");
 assert(js.includes("ImageSegmenter.createFromOptions"), "face/skin modes should use the bundled segmentation model");
+assert(js.includes("imaging.createImageDataFromBuffer(rgb, imageOptions)"), "segmentation input should be created through Photoshop Imaging API");
+assert(js.includes("imaging.encodeImageData({ imageData: photoshopImage, base64: true })"), "segmentation input should use Photoshop's supported image encoding bridge");
+assert(js.includes('document.createElement("img")'), "MediaPipe should receive an HTML image element in UXP");
+assert(js.includes("segmenter.segment(image)"), "MediaPipe should segment the encoded image element");
+assert(!/getContext\\(["']2d["']\\)/.test(js), "face/skin segmentation must not depend on an incomplete UXP 2D canvas context");
+assert(!js.includes("context.createImageData"), "face/skin segmentation must not call unsupported canvas createImageData");
 assert(js.includes("Core.semanticAreaMask("), "segmentation labels should map to the tested semantic region mask");
 assert(js.includes("areaMask: areaInfo ? areaInfo.mask : null"), "the semantic mask must constrain core detection");
 assert(js.includes("autoSkin: p.area === \"whole\" ? p.autoSkin : false"), "semantic skin labels should not be re-gated by the old skin-colour heuristic");
