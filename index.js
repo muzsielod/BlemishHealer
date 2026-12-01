@@ -237,31 +237,47 @@ async function getSemanticSegmenter() {
 }
 
 async function createSemanticAreaMask(src, mode) {
+  // UXP's 2D canvas implementation is incomplete on some Photoshop builds.
+  // Build a small PhotoshopImageData buffer and use Adobe's supported JPEG
+  // bridge to provide MediaPipe with an HTMLImageElement instead.
   const scale = Math.min(1, 512 / Math.max(src.w, src.h));
   const inputW = Math.max(1, Math.round(src.w * scale));
   const inputH = Math.max(1, Math.round(src.h * scale));
-  const canvas = document.createElement("canvas");
-  canvas.width = inputW;
-  canvas.height = inputH;
-  const context = canvas.getContext("2d");
-  if (!context || !context.createImageData) throw new Error("This Photoshop UXP runtime does not provide the canvas support required for face/skin segmentation.");
-
-  const image = context.createImageData(inputW, inputH);
+  const rgb = new Uint8Array(inputW * inputH * 3);
   for (let y = 0; y < inputH; y++) {
     const sy = Math.min(src.h - 1, Math.floor((y + 0.5) * src.h / inputH));
     for (let x = 0; x < inputW; x++) {
       const sx = Math.min(src.w - 1, Math.floor((x + 0.5) * src.w / inputW));
-      const si = (sy * src.w + sx) * 3, di = (y * inputW + x) * 4;
-      image.data[di] = src.data[si];
-      image.data[di + 1] = src.data[si + 1];
-      image.data[di + 2] = src.data[si + 2];
-      image.data[di + 3] = 255;
+      const si = (sy * src.w + sx) * 3, di = (y * inputW + x) * 3;
+      rgb[di] = src.data[si];
+      rgb[di + 1] = src.data[si + 1];
+      rgb[di + 2] = src.data[si + 2];
     }
   }
-  context.putImageData(image, 0, 0);
+
+  const imageOptions = {
+    width: inputW, height: inputH, components: 3, chunky: true, colorSpace: "RGB"
+  };
+  if (src.profile) imageOptions.colorProfile = src.profile;
+  const photoshopImage = await imaging.createImageDataFromBuffer(rgb, imageOptions);
+  let image;
+  try {
+    const jpegBase64 = await imaging.encodeImageData({ imageData: photoshopImage, base64: true });
+    if (typeof jpegBase64 !== "string" || !jpegBase64.length) {
+      throw new Error("Photoshop could not encode the image for face/skin segmentation.");
+    }
+    image = document.createElement("img");
+    await new Promise(function (resolve, reject) {
+      image.onload = resolve;
+      image.onerror = function () { reject(new Error("Photoshop could not prepare the image for face/skin segmentation.")); };
+      image.src = "data:image/jpeg;base64," + jpegBase64;
+    });
+  } finally {
+    if (photoshopImage && typeof photoshopImage.dispose === "function") photoshopImage.dispose();
+  }
 
   const segmenter = await getSemanticSegmenter();
-  const result = segmenter.segment(canvas);
+  const result = segmenter.segment(image);
   try {
     if (!result || !result.categoryMask) throw new Error("The semantic segmentation model did not return a category mask.");
     const categoryMask = result.categoryMask;
