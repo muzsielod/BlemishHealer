@@ -16,6 +16,46 @@ function solidRgb(width, height, rgb) {
 assert.strictEqual(Core.thresholdFor(0), 12);
 assert(Math.abs(Core.thresholdFor(100) - 2.2) < 1e-9);
 assert(Core.thresholdFor(80) < Core.thresholdFor(20));
+
+// Semantic masks preserve face skin separately from body skin and exclude hair/clothing/accessories.
+const categoryLabels = Uint8Array.from([
+  0, 1, 2, 3,
+  5, 4, 3, 2
+]);
+const faceMask = Core.semanticAreaMask(categoryLabels, 4, 2, 8, 4, "face");
+const faceSkinMask = Core.semanticAreaMask(categoryLabels, 4, 2, 8, 4, "face-skin");
+assert.strictEqual(faceMask.facePixels, 8, "all face-skin pixels should be counted");
+assert.strictEqual(faceMask.skinPixels, 16, "face and body skin pixels should be counted");
+assert.strictEqual(faceMask.mask.reduce((n, v) => n + (v ? 1 : 0), 0), 8, "Face only should include only class 3");
+assert.strictEqual(faceSkinMask.mask.reduce((n, v) => n + (v ? 1 : 0), 0), 16, "Face + skin should include classes 2 and 3");
+assert.throws(() => Core.semanticAreaMask(categoryLabels, 4, 2, 8, 4, "whole"), /Unknown semantic/);
+const noFace = Core.semanticAreaMask(new Uint8Array(4 * 2), 4, 2, 8, 4, "face");
+assert.strictEqual(noFace.facePixels, 0, "no-face input must remain an empty mask");
+const bodyOnly = Core.semanticAreaMask(new Uint8Array(8).fill(2), 4, 2, 8, 4, "face-skin");
+assert.strictEqual(bodyOnly.facePixels, 0, "body-only photos may have no face class");
+assert.strictEqual(bodyOnly.skinPixels, 32, "face + skin mode should still select visible body skin without a face");
+
+// Detection must not find blemishes outside the supplied semantic region.
+const areaW = 96, areaH = 80;
+const areaRgb = solidRgb(areaW, areaH, [190, 140, 120]);
+for (const cx of [24, 72]) {
+  for (let y = 0; y < areaH; y++) {
+    for (let x = 0; x < areaW; x++) {
+      const dx = x - cx, dy = y - 40;
+      if (dx * dx + dy * dy <= 10) {
+        const q = (y * areaW + x) * 3;
+        areaRgb[q] = 205; areaRgb[q + 1] = 112; areaRgb[q + 2] = 104;
+      }
+    }
+  }
+}
+const leftOnly = new Uint8Array(areaW * areaH);
+for (let y = 0; y < areaH; y++) for (let x = 0; x < 48; x++) leftOnly[y * areaW + x] = 255;
+const areaDetection = Core.detect(areaRgb, areaW, areaH, {
+  sens: 65, maxSize: 24, autoSkin: false, areaMask: leftOnly
+});
+assert(areaDetection.spots.length > 0, "a blemish inside the selected area should remain detectable");
+assert(areaDetection.spots.every((spot) => spot.x1 < 48), "blemishes outside the selected area must be excluded");
 assert.strictEqual(Core.chooseScale(100, 100, 24), 1);
 assert.throws(() => Core.chooseScale(0, 100, 24), /positive/);
 assert.throws(() => Core.detect(new Uint8Array(3), 2, 2, { maxSize: 12 }), /exactly width/);
@@ -124,14 +164,19 @@ assert(
 const previewDet = {
   f: 1, W: 11, H: 11, w: 11, h: 11, grow: 2,
   spots: [{ x0: 5, y0: 5, x1: 5, y1: 5, start: 0, end: 1 }],
-  queue: Int32Array.from([5 * 11 + 5])
+  queue: Int32Array.from([5 * 11 + 5]),
+  areaMask: new Uint8Array(11 * 11)
 };
+previewDet.areaMask[5 * 11 + 5] = 255;
 const preview = Core.preview(previewDet, {});
 assert.strictEqual(preview.count, 1);
 assert(preview.rgba instanceof Uint8Array);
 let previewAlpha = 0;
 for (let i = 3; i < preview.rgba.length; i += 4) previewAlpha = Math.max(previewAlpha, preview.rgba[i]);
 assert(previewAlpha > 0, "preview should paint a visible overlay");
+let previewVisiblePixels = 0;
+for (let i = 3; i < preview.rgba.length; i += 4) if (preview.rgba[i]) previewVisiblePixels++;
+assert.strictEqual(previewVisiblePixels, 1, "preview must be clipped to the selected semantic area pixel");
 
 (async function testGradientAwareDonorSelection() {
   const W = 128, H = 128, cx = 64, cy = 64;
@@ -164,8 +209,11 @@ assert(previewAlpha > 0, "preview should paint a visible overlay");
   rgb[spotIndex * 3 + 2] = 75;
   const spotMap = new Int32Array(W * H);
   spotMap[spotIndex] = 1;
+  const outputArea = new Uint8Array(W * H);
+  outputArea.fill(255);
+  outputArea[cy * W + cx + 1] = 0;
   const det = {
-    f: 1, W, H, w: W, h: H, n: W * H, grow: 2,
+    f: 1, W, H, w: W, h: H, n: W * H, grow: 2, areaMask: outputArea,
     spots: [{ x0: cx, y0: cy, x1: cx, y1: cy, start: 0, end: 1 }],
     queue: Int32Array.from([spotIndex]), spotMap, skin,
     protD: new Uint8Array(W * H), hairD: new Uint8Array(W * H),
@@ -177,6 +225,10 @@ assert(previewAlpha > 0, "preview should paint a visible overlay");
   });
   assert.strictEqual(healed.count, 1, "the synthetic blemish should be healed");
   assert.strictEqual(donors.length, 1, "the donor search should report one selected patch");
+  const forbiddenOffset = ((cy - healed.y) * healed.w + (cx + 1 - healed.x)) * 4 + 3;
+  const targetOffset = ((cy - healed.y) * healed.w + (cx - healed.x)) * 4 + 3;
+  assert.strictEqual(healed.rgba[forbiddenOffset], 0, "healing output must not paint outside the semantic area mask");
+  assert(healed.rgba[targetOffset] > 0, "healing should still paint inside the semantic area mask");
   assert.deepStrictEqual(
     [donors[0].dx, donors[0].dy],
     [19, 0],

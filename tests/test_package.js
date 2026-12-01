@@ -4,6 +4,7 @@ const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
 const zlib = require("zlib");
+const crypto = require("crypto");
 const { spawnSync } = require("child_process");
 
 function crc32(buffer) {
@@ -48,7 +49,15 @@ while (offset + 4 <= zip.length && zip.readUInt32LE(offset) === 0x04034b50) {
 }
 assert(offset + 4 <= zip.length && zip.readUInt32LE(offset) === 0x02014b50, "CCX must contain a ZIP central directory");
 
-for (const name of ["manifest.json", "index.html", "index.js", "core.js", "icons/plugin-dark.svg", "icons/plugin-light.svg", "icons/panel-dark.svg", "icons/panel-light.svg"]) {
+for (const name of [
+  "manifest.json", "index.html", "index.js", "core.js",
+  "icons/plugin-dark.svg", "icons/plugin-light.svg", "icons/panel-dark.svg", "icons/panel-light.svg",
+  "vendor/mediapipe/ATTRIBUTION.md", "vendor/mediapipe/LICENSE-2.0.txt",
+  "vendor/mediapipe/vision_bundle.js",
+  "vendor/mediapipe/wasm/vision_wasm_internal.js", "vendor/mediapipe/wasm/vision_wasm_internal.wasm",
+  "vendor/mediapipe/wasm/vision_wasm_nosimd_internal.js", "vendor/mediapipe/wasm/vision_wasm_nosimd_internal.wasm",
+  "vendor/mediapipe/selfie_multiclass_256x256.tflite"
+]) {
   assert(files.has(name), "CCX must contain " + name);
 }
 const manifest = JSON.parse(files.get("manifest.json").toString("utf8"));
@@ -56,7 +65,7 @@ assert.strictEqual(manifest.host.app, "PS");
 assert.strictEqual(manifest.main, "index.html");
 assert.strictEqual(manifest.manifestVersion, 5);
 assert.strictEqual(manifest.id, "com.local.blemishhealer");
-assert.strictEqual(manifest.version, "1.6.0");
+assert.strictEqual(manifest.version, "1.7.0");
 assert(Array.isArray(manifest.icons) && manifest.icons.length >= 2, "manifest must declare plugin-list icons");
 assert(Array.isArray(manifest.entrypoints[0].icons) && manifest.entrypoints[0].icons.length >= 2, "panel entrypoint must declare toolbar icons");
 for (const icon of manifest.icons.concat(manifest.entrypoints[0].icons)) {
@@ -65,4 +74,19 @@ for (const icon of manifest.icons.concat(manifest.entrypoints[0].icons)) {
   assert(files.get(icon.path).toString("utf8").includes("<svg"), icon.path + " must contain SVG artwork");
 }
 assert(manifest.entrypoints[0].icons.some((icon) => icon.width === 23 && icon.height === 23), "Photoshop panel icon should be 23x23 logical pixels");
+const model = files.get("vendor/mediapipe/selfie_multiclass_256x256.tflite");
+assert.strictEqual(model.length, 16371837, "bundled semantic segmentation model size must match the pinned asset");
+assert.strictEqual(
+  crypto.createHash("sha256").update(model).digest("hex"),
+  "c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0",
+  "bundled semantic segmentation model must match the verified upstream model"
+);
+assert(files.get("vendor/mediapipe/LICENSE-2.0.txt").toString("utf8").includes("Apache License"));
+assert(files.get("vendor/mediapipe/ATTRIBUTION.md").toString("utf8").includes("@mediapipe/tasks-vision"));
+assert(files.get("vendor/mediapipe/vision_bundle.js").length > 100000, "MediaPipe JS runtime should be bundled");
+assert(files.get("vendor/mediapipe/wasm/vision_wasm_internal.wasm").length > 1000000, "SIMD WASM runtime should be bundled");
+assert(files.get("vendor/mediapipe/wasm/vision_wasm_nosimd_internal.wasm").length > 1000000, "non-SIMD WASM fallback should be bundled");
+assert(files.get("vendor/mediapipe/wasm/vision_wasm_internal.js").length > 10000, "SIMD WASM loader should be bundled");
+assert(files.get("vendor/mediapipe/wasm/vision_wasm_nosimd_internal.js").length > 10000, "non-SIMD WASM loader should be bundled");
+
 console.log("Blemish Healer CCX package tests passed.");

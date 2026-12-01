@@ -80,6 +80,7 @@
     .head sp-label { color: var(--uxp-host-label-text-color, var(--uxp-host-text-color, #f5f5f5)); }
     .val { color: var(--uxp-host-text-color, #f5f5f5); font-variant-numeric: tabular-nums; }
     sp-slider { width: 100%; }
+    select { width: 100%; min-height: 28px; padding: 4px 7px; color: var(--uxp-host-text-color, #f5f5f5); background: var(--uxp-host-background-color, #252525); border: 1px solid var(--uxp-host-border-color, #555); }
     .check { margin: 7px 0; }
     .btns sp-button { display: block; width: 100%; margin: 0 0 7px; }
     .final-action {
@@ -127,6 +128,16 @@
           <div class="head"><sp-label>Maximum blemish size</sp-label><span class="val" id="v-size"></span></div>
           <sp-slider id="size" min="3" max="30" value="12"></sp-slider>
           <div class="hint">Larger marks, shadows and birthmarks are deliberately left alone.</div>
+        </div>
+
+        <div class="row">
+          <div class="head"><label for="area">Detection area</label></div>
+          <select id="area">
+            <option value="face">Face only</option>
+            <option value="face-skin">Face + visible skin</option>
+            <option value="whole" selected>Entire image</option>
+          </select>
+          <div class="hint">Face and skin modes use an offline semantic mask to keep both retouching and donor patches inside the selected skin regions.</div>
         </div>
 
         <div class="check"><sp-checkbox id="skin" checked>Limit detection to skin tones</sp-checkbox></div>
