@@ -1,7 +1,7 @@
 "use strict";
 /*
  * Blemish Healer - Photoshop (UXP) panel.
- * This file talks to Photoshop; all of the image processing lives in core.js (no AI, plain algorithms).
+ * This file talks to Photoshop and runs bundled, on-device semantic segmentation when a face/skin area is selected.
  */
 const { app, core, action, imaging } = require("photoshop");
 const Core = require("./core.js");
@@ -93,7 +93,7 @@ function params(doc) {
   return {
     sens: +$("sens").value, strength: +$("str").value,
     maxSize: Math.max(8, Math.round(long * size / 1000)), sizePct: size / 10,
-    merged: !!$("merged").checked, autoSkin: !!$("skin").checked,
+    merged: !!$("merged").checked, autoSkin: !!$("skin").checked, area: $("area").value,
     avoidShadows: !!$("shadows").checked
   };
 }
@@ -112,6 +112,7 @@ function loadPrefs() {
     const m = localStorage.getItem("bh.merged"); if (m !== null) $("merged").checked = (m === "1");
     const s = localStorage.getItem("bh.skin"); if (s !== null) $("skin").checked = (s === "1");
     const sh = localStorage.getItem("bh.avoidShadows"); if (sh !== null) $("shadows").checked = (sh === "1");
+    const area = localStorage.getItem("bh.area"); if (area === "face" || area === "face-skin" || area === "whole") $("area").value = area;
   } catch (e) { /* storage not available: defaults are fine */ }
 }
 function savePrefs() {
@@ -120,6 +121,7 @@ function savePrefs() {
     localStorage.setItem("bh.merged", $("merged").checked ? "1" : "0");
     localStorage.setItem("bh.skin", $("skin").checked ? "1" : "0");
     localStorage.setItem("bh.avoidShadows", $("shadows").checked ? "1" : "0");
+    localStorage.setItem("bh.area", $("area").value);
   } catch (e) { /* ignore */ }
 }
 
@@ -198,6 +200,67 @@ async function readRGB(doc, layer, bounds) {
     return { data: data, w: w, h: h, left: sb.left, top: sb.top, profile: profile };
   } finally {
     if (img && typeof img.dispose === "function") img.dispose();
+  }
+}
+
+// Build an offline semantic skin mask. The model, WASM runtime and SDK are packaged with the CCX.
+async function createSemanticAreaMask(src, mode) {
+  const uxp = require("uxp");
+  const localFS = uxp.storage.localFileSystem;
+  const pluginFolder = await localFS.getPluginFolder();
+  const wasmFolder = await pluginFolder.getEntry("vendor/mediapipe/wasm");
+  const modelFile = await pluginFolder.getEntry("vendor/mediapipe/selfie_multiclass_256x256.tflite");
+  const modelBuffer = await modelFile.read({ format: uxp.storage.formats.binary });
+  const wasmUrl = localFS.getFsUrl(wasmFolder);
+  const { FilesetResolver, ImageSegmenter } = require("./vendor/mediapipe/vision_bundle.cjs");
+
+  const scale = Math.min(1, 512 / Math.max(src.w, src.h));
+  const inputW = Math.max(1, Math.round(src.w * scale));
+  const inputH = Math.max(1, Math.round(src.h * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = inputW;
+  canvas.height = inputH;
+  const context = canvas.getContext("2d");
+  if (!context || !context.createImageData) throw new Error("This Photoshop UXP runtime does not provide the canvas support required for face/skin segmentation.");
+
+  const image = context.createImageData(inputW, inputH);
+  for (let y = 0; y < inputH; y++) {
+    const sy = Math.min(src.h - 1, Math.floor((y + 0.5) * src.h / inputH));
+    for (let x = 0; x < inputW; x++) {
+      const sx = Math.min(src.w - 1, Math.floor((x + 0.5) * src.w / inputW));
+      const si = (sy * src.w + sx) * 3, di = (y * inputW + x) * 4;
+      image.data[di] = src.data[si];
+      image.data[di + 1] = src.data[si + 1];
+      image.data[di + 2] = src.data[si + 2];
+      image.data[di + 3] = 255;
+    }
+  }
+  context.putImageData(image, 0, 0);
+
+  let segmenter = null;
+  let result = null;
+  try {
+    const vision = await FilesetResolver.forVisionTasks(wasmUrl);
+    segmenter = await ImageSegmenter.createFromOptions(vision, {
+      baseOptions: { modelAssetBuffer: new Uint8Array(modelBuffer), delegate: "CPU" },
+      runningMode: "IMAGE",
+      outputCategoryMask: true,
+      outputConfidenceMasks: false
+    });
+    result = segmenter.segment(canvas);
+    if (!result || !result.categoryMask) throw new Error("The semantic segmentation model did not return a category mask.");
+    const categoryMask = result.categoryMask;
+    const labels = categoryMask.getAsUint8Array();
+    return Core.semanticAreaMask(labels, categoryMask.width, categoryMask.height, src.w, src.h, mode);
+  } catch (error) {
+    const message = String(error && error.message ? error.message : error);
+    if (message.indexOf("Cannot find module") >= 0 || message.indexOf("No such file") >= 0) {
+      throw new Error("Face/skin assets are missing. Run node scripts/fetch_face_assets.js before loading the plugin.");
+    }
+    throw error;
+  } finally {
+    if (result && typeof result.close === "function") result.close();
+    if (segmenter && typeof segmenter.close === "function") segmenter.close();
   }
 }
 
@@ -343,11 +406,26 @@ async function run(mode) {
     const protect = await readProtect(doc, R);
     if (target) state.targetId = target.id;
 
-    // 3. find blemishes
+    // 3. Build the optional semantic face/skin mask, then detect only inside that region.
+    let areaInfo = null;
+    if (p.area !== "whole") {
+      report(0.08, "Segmenting face and skin");
+      await tick();
+      areaInfo = await createSemanticAreaMask(src, p.area);
+      if (p.area === "face" && areaInfo.facePixels === 0) {
+        throw new Error("No face was detected. Choose Face + visible skin or Entire image, or use a clearer, larger face photo.");
+      }
+      if (p.area === "face-skin" && areaInfo.skinPixels === 0) {
+        throw new Error("No visible skin region was detected. Choose Entire image or use a photo with a clearer person/skin region.");
+      }
+    }
+
     report(0.15, "Finding blemishes");
     await tick();
     const det = Core.detect(src.data, src.w, src.h, {
-      sens: p.sens, maxSize: p.maxSize, autoSkin: p.autoSkin,
+      sens: p.sens, maxSize: p.maxSize,
+      autoSkin: p.area === "whole" ? p.autoSkin : false,
+      areaMask: areaInfo ? areaInfo.mask : null,
       avoidShadows: p.avoidShadows, selMask: selMask, protect: protect
     });
     await removePreview(doc);
@@ -355,7 +433,7 @@ async function run(mode) {
     if (!det.spots.length) {
       status(shadowCount
         ? "No likely blemishes found. Preserved " + shadowCount + " broad, soft shadow-like area(s). Try a higher Sensitivity if a real spot was missed."
-        : "No blemishes found at this sensitivity. Try moving Sensitivity up, or raise Max blemish size.", false);
+        : "No blemishes found in the selected area at this sensitivity. Try moving Sensitivity up, or choose a larger detection area.", false);
       return;
     }
 
@@ -364,7 +442,9 @@ async function run(mode) {
       const pv = Core.preview(det, {});
       const layer = await createPatchLayer(doc, PREVIEW, pv, R, src.profile, "Blemish preview");
       if (target) { try { doc.activeLayers = [target]; } catch (e) { /* keep going */ } }
-      status("Preview ready: " + det.spots.length + " likely blemish area(s) shown in pink." +
+      status("Preview ready: " + det.spots.length + " likely blemish area(s) shown in pink" +
+        (p.area === "face" ? " on detected face skin." : p.area === "face-skin" ? " on detected face and visible body skin." : ".") +
+        (areaInfo && p.area === "face-skin" && areaInfo.facePixels === 0 ? " No face was found; only visible body-skin regions were selected." : "") +
         (shadowCount ? " Preserved " + shadowCount + " soft shadow-like area(s)." : "") +
         " Protect anything you want to keep, then choose Remove blemishes.");
       return;
@@ -382,6 +462,7 @@ async function run(mode) {
     status("Removed " + res.count + " blemish" + (res.count === 1 ? "" : "es") + " on the new layer \"" + layer.name + "\"" +
            (res.skipped ? " (" + res.skipped + " skipped: not enough clean skin around them)" : "") +
            ". Lower its opacity, or erase parts of it, to dial the effect down." +
+           (areaInfo && p.area === "face-skin" && areaInfo.facePixels === 0 ? " No face was found; only visible body-skin regions were selected." : "") +
            (shadowCount ? " Preserved " + shadowCount + " soft shadow-like area(s)." : ""));
   });
 }
@@ -449,7 +530,7 @@ function init() {
     $(id).addEventListener("input", refreshLabels);
     $(id).addEventListener("change", function () { refreshLabels(); savePrefs(); });
   });
-  ["merged", "skin", "shadows"].forEach(function (id) { $(id).addEventListener("change", savePrefs); });
+  ["merged", "skin", "shadows", "area"].forEach(function (id) { $(id).addEventListener("change", savePrefs); });
   $("btn-preview").addEventListener("click", function () { run("preview"); });
   $("btn-apply").addEventListener("click", function () { run("apply"); });
   $("btn-mark").addEventListener("click", function () { markSelection(); });
