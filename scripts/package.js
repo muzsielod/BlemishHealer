@@ -99,8 +99,17 @@ function main() {
   });
 
   const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
-  if (manifest.manifestVersion !== 5 || manifest.host.app !== "PS" || manifest.main !== "index.html") {
-    throw new Error("manifest.json is not a supported Photoshop UXP manifest v5.");
+  if (manifest.manifestVersion !== 5 || manifest.host.app !== "PS" || manifest.main !== "index.html" ||
+      typeof manifest.id !== "string" || !manifest.id.trim() || typeof manifest.version !== "string") {
+    throw new Error("manifest.json is not a distributable Photoshop UXP manifest v5.");
+  }
+  const declaredIcons = (manifest.icons || []).concat(
+    ...(manifest.entrypoints || []).map((entrypoint) => entrypoint.icons || [])
+  );
+  for (const icon of declaredIcons) {
+    if (!icon.path || !runtimeFiles.includes(icon.path)) {
+      throw new Error("Manifest icon is missing from the CCX runtime file list: " + (icon.path || "(no path)"));
+    }
   }
 
   fs.mkdirSync(outputDir, { recursive: true });
